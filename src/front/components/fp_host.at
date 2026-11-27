@@ -177,17 +177,21 @@ pub fn fp_preview_inline(s str) str {
     return t
 }
 
-/// 把 `[` 起始的链接/图片压成可见文字（丢弃 (url) 部分）。扫描有界：
+/// 把 `[` 起始的链接/图片压成可见文字（丢弃 (url) 部分）。每轮至少消费一个
+/// 记号，循环随输入有界；上界只是防御，触顶时**把剩余原文整段接回**
+/// （NOTES-008 复审 F-07：此前 64 个记号之后的尾部被静默丢弃）。
 /// 命中的 `](` 后找最近 `)`；异常形态原样保留（不猜）。
 fn fp_preview_unlink(src str, open_mark str) str {
     var out str = ""
     var rest str = src
     var guard int = 0
-    while guard < 64 {
+    var done bool = false
+    while guard < 4096 {
         guard = guard + 1
         let p int = rest.find(open_mark)
         if p < 0 {
             out = out + rest
+            done = true
             break
         }
         out = out + rest.substr(0, p)
@@ -208,6 +212,13 @@ fn fp_preview_unlink(src str, open_mark str) str {
                 rest = after.substr(r + 1, after.len() - r - 1)
             }
         }
+        if rest == "" {
+            done = true
+            break
+        }
+    }
+    if !done {
+        out = out + rest
     }
     return out
 }

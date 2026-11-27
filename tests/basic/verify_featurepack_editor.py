@@ -24,6 +24,9 @@
   E-7 error 态（AC-06/S-04 通用错误腿）：注入存储故障（after_entity）→
        Submit → error 投影（「Save failed」徽标，非 conflict/pending）→
        解除后同 ID 重试 saved + 清槽。
+  P-1 预览（NOTES-008 T-05，vue 轨）：真实组件点 Preview → DOM 读回纯文本（标记
+       去除、列表/引用文本形态、<script>/外链图片仅为文字；无 script/img/a 节点、
+       无 src/href/on* 属性、零外部请求）→ 点 Edit 回编辑且草稿逐字不变。
   VM 轨（用户裁定②，2026-11-12，见计划 §10）：真实输入范围 = create 链
        （type_text 中文/emoji → 提交 → 服务端逐字）+ 渲染/状态面 + create 槽
        检查点与重启恢复；edit 实例输入面属裁定边界外（AutoUI 引擎条件子树
@@ -503,6 +506,48 @@ try {
     return await r.json();
   }, "fpdraft|local|notes-main|note:" + fid + "|edit");
   check(slotErr.found === false, "E-7d-error-slot-cleared-after-ack", JSON.stringify(slotErr).slice(0, 120));
+
+  // P-1 预览（NOTES-008 T-05；复审 F-06：真实组件点击 Preview → DOM 读回）。
+  // 组件输出是纯文本节点（不产 HTML）：标记去除、列表/引用以文本形态呈现、
+  // <script>/外链图片只作文字存在；DOM 内无 script/img/a/iframe、无 src/href/
+  // on* 属性；期间零外部请求；点 Edit 回编辑且草稿逐字不变。
+  const pvDraft = ["**粗体** and *it* and `code`", "> 引用 甲", "- 列表 甲", "- 列表 乙",
+    "[链接文字](http://example.com/x) ![图替代](http://example.com/a.png)",
+    "<script>alert(1)</script>", "x[".repeat(70) + "TAIL 尾巴"].join("\n");
+  const pvReq = [];
+  const onReq = (r) => pvReq.push(r.url());
+  page.on("request", onReq);
+  const tP1 = Date.now();
+  await tas6.first().fill(pvDraft);
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await page.getByRole("button", { name: "Edit", exact: true }).first().waitFor({ timeout: 5000 });
+  const pv = await page.evaluate(() => {
+    const btn = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Edit");
+    // 按钮 → 按钮行 → 头行 → 组件根列（预览区是根列的直接子树）
+    const col = btn.parentElement.parentElement.parentElement;
+    const all = [...col.querySelectorAll("*")];
+    return {
+      text: col.innerText,
+      active: all.filter(e => ["script", "img", "iframe", "a", "object", "embed", "link", "svg", "video", "audio"].includes(e.tagName.toLowerCase())).map(e => e.tagName.toLowerCase()),
+      attr: all.filter(e => e.hasAttribute("src") || e.hasAttribute("href") || [...e.attributes].some(a => /^on/i.test(a.name))).length,
+      ta: col.querySelectorAll("textarea").length,
+    };
+  });
+  page.off("request", onReq);
+  const pvOk = pv.text.includes("粗体") && !pv.text.includes("**") && !pv.text.includes("`") && !pv.text.includes("*it*")
+    && pv.text.includes("│ 引用 甲") && pv.text.includes("- 列表 甲") && pv.text.includes("- 列表 乙")
+    && pv.text.includes("链接文字") && pv.text.includes("图替代") && !/example\.com/.test(pv.text)
+    && pv.text.includes("<script>alert(1)</script>") && pv.text.includes("TAIL 尾巴")
+    && (pv.text.match(/x\[/g) || []).length === 70;
+  check(pvOk && pv.ta === 0, "P-1a-preview-rendered-whitelist-text", JSON.stringify(pv).slice(0, 200));
+  check(pv.active.length === 0 && pv.attr === 0, "P-1b-preview-no-active-or-external-nodes", JSON.stringify([pv.active, pv.attr]));
+  check(!pvReq.some(u => /example\.com/.test(u)), "P-1c-preview-no-external-request", pvReq.filter(u => /example/.test(u)).slice(0, 2).join("|"));
+  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  const tasP = page.locator('textarea[placeholder="FP body"]');
+  await tasP.first().waitFor({ timeout: 5000 });
+  check((await tasP.count()) === 2 && (await tasP.first().inputValue()) === pvDraft, "P-1d-edit-returns-draft-intact",
+        JSON.stringify([(await tasP.count()), (await tasP.first().inputValue()).slice(-24)]));
+  console.log(`TIME P-1 ${Date.now() - tP1}ms`);
 
   // E-6 关闭/切换不扰另一实例 + 零页面错误
   const tas5 = page.locator('textarea[placeholder="FP body"]');

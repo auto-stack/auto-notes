@@ -24,6 +24,8 @@
 
 // NOTES-008 T-05：预览为组件本地 UI 状态（model），既有 props 合同不变——
 // 宿主无需改动即可获得「预览/编辑」切换。
+// 包版本 0.1.0 → 0.2.0（内容变更 = 版本变更，Spec「三仓消费清单」）；加法变更，
+// 既有 props/回调零改动，宿主按内容 SHA 重钉（Spec NOTES-008 节）。
 use fp_host: fp_preview_text
 
 widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: str, conflict_revision: int, server_body: str, on_draft_edit: msg, on_submit_text: msg, on_rebase: msg) {

@@ -3,7 +3,7 @@
 // 跨仓宿主 `dep notesfp { path: <本目录> }` 的物化/fetch 面（reader 先例）。
 // 组件：FpNoteEditor（fp_editor.at）——契约见 auto-os featurepack-v0.md。
 name: "notesfp"
-version: "0.1.0"
+version: "0.2.0"
 scene: "ui"
 render: "vue"
 title: "Notes FeaturePack"
