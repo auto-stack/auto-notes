@@ -1,7 +1,8 @@
 # featurepack-service-and-editor — 015-notes 共享笔记服务与可嵌入编辑器（current-state）
 
 > 状态：current-state（NOTES-006 r2 实施：T-02/T-03/T-06/T-07/T-08 交付面；
-> NOTES-007 增补「存储并发模型」+ 并发锤/追踪验证入口 + 发布件版本锚）·
+> NOTES-007 增补「存储并发模型」+ 并发锤/追踪验证入口 + 发布件版本锚；
+> NOTES-008 增补 FeaturePack 扩展五端点与编辑器预览（同一 notes.fpack/1））·
 > 更新：2026-11-16 · 计划：NOTES-006（联合合同见 auto-os OS-067 / featurepack-v0 ·
 > Reader 宿主 READER-013）、NOTES-007（存储并发模型修复）· SD-01（产品契约）+
 > SD-03（操作身份/持久草稿/公共状态/参数事件/失败恢复协议）+ NOTES-007 SD-01/02
@@ -278,3 +279,46 @@ path-only 依赖以本表 SHA 固定来源；组件内容变更 = 版本变更
   授权书 scope），无法协商的能力以 permission_denied/invalid_request 明确
   不可用，不伪造完整来源或回访能力。
 
+
+## NOTES-008 扩展端点（同一 notes.fpack/1，SD-01～04）
+
+状态：proposed（NOTES-008 r2 实施，2026-11-27；`interface_version`、source 7 键闭集、
+既有五端点与 `GET /api/health` 逐字不变——扩展只追加端点与授权操作）。
+
+| 端点 | 门 | 说明 |
+|---|---|---|
+| POST /api/fp/v1/tags | version+attempt+policy(`tags`) | 标签数组文本（≤10 项、每项 ≤32 字节）；`expected_revision` 前置；幂等按 operation_id |
+| POST /api/fp/v1/search | version+policy(`search`) | 跨书检索：范围 = 授权 `book_scopes` ∩ `book_ids_json`（缺省=全部授权）；ASCII `lower` 折叠；`seq` 降序游标分页；`total` 独立计数 |
+| POST /api/fp/v1/import | version+attempt+policy(`import`) | 保留 `note_id` 的导入；逐条回执 `committed|duplicate|conflict|invalid`；`on_conflict=skip|replace`；单事务；幂等按 operation_id |
+| POST /api/fp/v1/delete | version+attempt+policy(`delete`) | 软删除 `state=trashed`；`expected_revision` 前置；同态再删 = `duplicate` |
+| POST /api/fp/v1/restore | version+attempt+policy(`restore`) | 恢复 `state=active`；语义同 delete |
+
+**检索口径与限额**：`query` ≤200 字节（trim 后非空）、`limit` 1..100（缺省 20）、
+`book_ids_json` 为 JSON 数组串（缺省空串=全部授权范围，越权书被裁剪）。
+实现为 SQLite `LIKE` 全表（title/body/tags_json 三列，两侧 `lower()`）——T-00 探针
+（5 万条真实文本、51MB）单查 130–230ms；**重评阈值：笔记量 >10 万或单查 >500ms 时
+改评 FTS5**（届时须先核服务的 SQLite 绑定是否编入 FTS5）。不宣称语言学分词：CJK
+按连续子串匹配。
+
+**导入口径**：条目字段 `note_id, source_json（7 键闭集字符串）, text, tags_json`。
+`note_id` 命名空间（r2 裁定）：`^n-[0-9]+$` 且未占用（插入后计数器推进到不小于其数值），
+或 `[A-Za-z0-9._:-]{1,64}` 的非 `n-` 形态；空/超长/含 `..`、`/`、`\`、空白 = invalid。
+同 `note_id` 已存在：内容全等（body/tags_json/source_json）= `duplicate`；不同 = `conflict`
+（`skip` 保留原条目；`replace` 覆盖 body/title/tags/source 并 `revision+1`，保留 created_at）。
+任一条目校验失败只影响该条（逐条 `invalid` + err_detail），其余照常提交；同一
+`operation_id` 同载荷重放返回原回执（`replayed:true`）。
+
+**授权操作**：policy `operations` 由五名扩为十名——capture/read/list_by_book/update/receipt/
+tags/search/import/delete/restore。旧凭据缺新操作时相应端点一律 `permission_denied`；
+政策文件仍为 `<data_dir>/fp-policy.json`（可用 `NOTES_FP_POLICY` 覆盖）。
+
+**编辑组件 v2（预览）**：`FpNoteEditor` 既有 props/事件合同不变，新增组件本地
+「Preview/Edit」切换与 `fp_host.fp_preview_text` 渲染：白名单 = 粗体/斜体/行内代码去标记、
+围栏代码块缩进、引用 `│ ` 前缀、列表/标题原样、链接与图片只保留可见文字。输出为纯文本
+（不产 HTML），因此不执行脚本、不加载外链——机制保证而非 sanitizer。宿主钉住的内容
+哈希需随本版更新（Reader 侧在其 T-03 消费时重钉）。
+
+**永久验证入口**：`python tests/basic/verify_featurepack_extensions.py [--service-exe <back.exe>]`
+（X-01～X-16：检索与 SQLite oracle 比对、分页、越权裁剪、标签上限零写、导入保留 ID/
+计数器/重放/重复/冲突/伪造/非法 ID、删除恢复与越权、缺操作拒绝、预览白名单、旧端点与
+版本零回归）。既有 `verify_featurepack_service.py` / `verify_featurepack_editor.py` 仍须全绿。
