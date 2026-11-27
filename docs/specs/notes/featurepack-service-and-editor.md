@@ -3,7 +3,7 @@
 > 状态：current-state（NOTES-006 r2 实施：T-02/T-03/T-06/T-07/T-08 交付面；
 > NOTES-007 增补「存储并发模型」+ 并发锤/追踪验证入口 + 发布件版本锚；
 > NOTES-008 增补 FeaturePack 扩展五端点与编辑器预览（同一 notes.fpack/1））·
-> 更新：2026-11-16 · 计划：NOTES-006（联合合同见 auto-os OS-067 / featurepack-v0 ·
+> 更新：2026-11-28 · 计划：NOTES-006（联合合同见 auto-os OS-067 / featurepack-v0 ·
 > Reader 宿主 READER-013）、NOTES-007（存储并发模型修复）· SD-01（产品契约）+
 > SD-03（操作身份/持久草稿/公共状态/参数事件/失败恢复协议）+ NOTES-007 SD-01/02
 
@@ -282,43 +282,91 @@ path-only 依赖以本表 SHA 固定来源；组件内容变更 = 版本变更
 
 ## NOTES-008 扩展端点（同一 notes.fpack/1，SD-01～04）
 
-状态：proposed（NOTES-008 r2 实施，2026-11-27；`interface_version`、source 7 键闭集、
-既有五端点与 `GET /api/health` 逐字不变——扩展只追加端点与授权操作）。
+状态：proposed（NOTES-008 r2 实施、**r3 有界修订** 2026-11-28——实现细节定稿，目标与
+AC-01～09 不变；`interface_version`、source 7 键闭集、既有五端点与 `GET /api/health`
+逐字不变——扩展只追加端点与授权操作）。
 
 | 端点 | 门 | 说明 |
 |---|---|---|
-| POST /api/fp/v1/tags | version+attempt+policy(`tags`) | 标签数组文本（≤10 项、每项 ≤32 字节）；`expected_revision` 前置；幂等按 operation_id |
+| POST /api/fp/v1/tags | version+attempt+policy(`tags`) | 标签数组文本（根节点必须是 JSON 数组；≤10 项、每项非空且 ≤32 **UTF-8 字节**）；`expected_revision` 前置；幂等按 operation_id |
 | POST /api/fp/v1/search | version+policy(`search`) | 跨书检索：范围 = 授权 `book_scopes` ∩ `book_ids_json`（缺省=全部授权）；ASCII `lower` 折叠；`seq` 降序游标分页；`total` 独立计数 |
-| POST /api/fp/v1/import | version+attempt+policy(`import`) | 保留 `note_id` 的导入；逐条回执 `committed|duplicate|conflict|invalid`；`on_conflict=skip|replace`；单事务；幂等按 operation_id |
+| POST /api/fp/v1/import | version+attempt+policy(`import`) | 保留 `note_id` 的导入；逐条回执 `committed|duplicate|conflict|invalid|permission_denied`；`on_conflict=skip|replace`；单事务 + 逐条隔离；幂等按 operation_id |
 | POST /api/fp/v1/delete | version+attempt+policy(`delete`) | 软删除 `state=trashed`；`expected_revision` 前置；同态再删 = `duplicate` |
 | POST /api/fp/v1/restore | version+attempt+policy(`restore`) | 恢复 `state=active`；语义同 delete |
 
-**检索口径与限额**：`query` ≤200 字节（trim 后非空）、`limit` 1..100（缺省 20）、
-`book_ids_json` 为 JSON 数组串（缺省空串=全部授权范围，越权书被裁剪）。
-实现为 SQLite `LIKE` 全表（title/body/tags_json 三列，两侧 `lower()`）——T-00 探针
-（5 万条真实文本、51MB）单查 130–230ms；**重评阈值：笔记量 >10 万或单查 >500ms 时
-改评 FTS5**（届时须先核服务的 SQLite 绑定是否编入 FTS5）。不宣称语言学分词：CJK
-按连续子串匹配。
+**标签形态（r3 定稿）**：标签经独立 `/api/fp/v1/tags` 端点读写（授权操作第十名 `tags`），
+读投影 `get`/`list`/`search` 返回 `tags`；capture/update **不携带** tags（capture 固定
+`[]`）。`tags_json` 根节点非 JSON 数组（`"abc"`、`5`、`{}`、`null`、非 JSON 文本）或
+元素非非空字符串、超项/超长 → `invalid_request`、零写（revision 不变）。导入条目的
+`tags_json` 同规则；**缺失**该字段 = `invalid`（不默认为空数组）。
 
-**导入口径**：条目字段 `note_id, source_json（7 键闭集字符串）, text, tags_json`。
-`note_id` 命名空间（r2 裁定）：`^n-[0-9]+$` 且未占用（插入后计数器推进到不小于其数值），
-或 `[A-Za-z0-9._:-]{1,64}` 的非 `n-` 形态；空/超长/含 `..`、`/`、`\`、空白 = invalid。
-同 `note_id` 已存在：内容全等（body/tags_json/source_json）= `duplicate`；不同 = `conflict`
-（`skip` 保留原条目；`replace` 覆盖 body/title/tags/source 并 `revision+1`，保留 created_at）。
-任一条目校验失败只影响该条（逐条 `invalid` + err_detail），其余照常提交；同一
-`operation_id` 同载荷重放返回原回执（`replayed:true`）。
+**长度单位**：凡声明为「字节」的上限（标签 32、`query` 200、`note_id` 64）按 **UTF-8
+字节数**判定（`fp_ext.fe_utf8_len`），不按字符数。来源 7 键闭集各字段上限
+（book_id/source_hash 128、title/author/quote 256、locator kind 64/value 1024）沿
+NOTES-006 冻结面**按字符数**判定，本节不改。
+
+**检索口径与限额**：`query` trim 后非空且 ≤200 字节、`limit` 1..100（0 = 线上缺省 20；
+<0 或 >100 → `invalid_request`，不静默钳制）、`cursor` ≥0（负 → `invalid_request`）、
+`book_ids_json` 为「非空字符串」的 JSON 数组串（缺省空串=全部授权范围；根节点非数组、
+元素非字符串或为空 → `invalid_request`；越权书被裁剪）。查询词按**字面子串**匹配：
+`%`、`_` 不是通配（`ESCAPE '!'`），`!` 本身按字面匹配。命中条目返回
+`{note_id, revision, title, body, tags, state, seq, book_id}`——`body` 为整段正文，**不**
+返回 `snippet`/`truncated`（r3 定稿：笔记正文上限 16KiB，截断在宿主侧）。实现为
+SQLite `LIKE` 全表（title/body/tags_json 三列，两侧 `lower()`）——T-00 探针（5 万条
+真实文本、51MB）单查 130–230ms；**重评阈值：笔记量 >10 万或单查 >500ms 时改评
+FTS5**（届时须先核服务的 SQLite 绑定是否编入 FTS5）。不宣称语言学分词：CJK 按连续
+子串匹配。
+
+**导入口径**：`entries_json` 根节点必须是 JSON 数组（否则 `invalid_request`），1..200 条；
+条目字段 `note_id, source_json（7 键闭集字符串）, text, tags_json`。
+- `note_id` 命名空间（r2 裁定 + r3 规范化）：`^n-[0-9]+$`（数值部分 ≤18 位数字）或
+  `[A-Za-z0-9._:-]{1,64}` 的非 `n-` 形态；空/超长/含 `..`、`/`、`\`、空白 = invalid。
+  `n-` 形态**规范化**为无前导零的规范形态（`n-000500003` 与 `n-500003` 是同一 ID；
+  落库与回执均用规范 ID）。插入 `n-<数值>` 时把计数器推进到不小于其数值；若该数值的
+  legacy 槽已被别的笔记占用，该条 `invalid`（不整笔失败）。
+- **授权**：条目来源的 `book_id` 与**既有行的 `book_id`** 都必须在该凭据的 `book_scopes`
+  内；否则该条 `permission_denied`（零写；回执不带 `revision`/`err_detail`——不泄露该
+  笔记的任何事实）。
+- 同规范 `note_id` 已存在：内容全等（body/tags_json/source_json）= `duplicate`；不同 =
+  `conflict`（`skip` 保留原条目；`replace` 覆盖 body/title/tags/source 并 `revision+1`，
+  保留 created_at）。条目的 `revision?` 字段被忽略（不参与判定）。
+- **事务与隔离**：一笔请求在单个 `BEGIN IMMEDIATE` 事务内落库（存储原子性），但条目
+  之间逐条隔离——任一条目的校验/授权/ID 冲突只回该条的回执，其余条目照常提交。
+- 同 `operation_id` 同载荷重放返回原回执（`replayed:true`）；异载荷 `request_conflict`。
+
+**删除/恢复**：`state`/`revision`/授权在写事务内读取（修订前置对着持锁后的值）。同态
+判定先于 revision 比较：目标状态已达成时回 `duplicate`（幂等），此时不校验
+`expected_revision`。
 
 **授权操作**：policy `operations` 由五名扩为十名——capture/read/list_by_book/update/receipt/
 tags/search/import/delete/restore。旧凭据缺新操作时相应端点一律 `permission_denied`；
 政策文件仍为 `<data_dir>/fp-policy.json`（可用 `NOTES_FP_POLICY` 覆盖）。
 
-**编辑组件 v2（预览）**：`FpNoteEditor` 既有 props/事件合同不变，新增组件本地
-「Preview/Edit」切换与 `fp_host.fp_preview_text` 渲染：白名单 = 粗体/斜体/行内代码去标记、
-围栏代码块缩进、引用 `│ ` 前缀、列表/标题原样、链接与图片只保留可见文字。输出为纯文本
-（不产 HTML），因此不执行脚本、不加载外链——机制保证而非 sanitizer。宿主钉住的内容
-哈希需随本版更新（Reader 侧在其 T-03 消费时重钉）。
+**编辑组件 v0.2.0（预览）**：`FpNoteEditor` 既有 props/事件合同不变（无新 prop、无新
+回调）；预览是组件**本地** UI 状态——「Preview」/「Edit」按钮切换，预览区渲染
+`fp_host.fp_preview_text(draft_text)` 的纯文本：白名单 = 粗体/斜体/行内代码去标记、
+围栏代码块缩进、引用 `│ ` 前缀、列表/标题原样、链接与图片只保留可见文字。输出为纯
+文本节点（不产 HTML），因此不执行脚本、不加载外链——机制保证而非 sanitizer。链接
+扫描对输入有界且**保尾**（触顶时剩余原文整段接回，不静默丢文本）。包版本
+`0.1.0 → 0.2.0`（内容变更 = 版本变更；加法变更）；宿主按下方 SHA 重钉。
 
-**永久验证入口**：`python tests/basic/verify_featurepack_extensions.py [--service-exe <back.exe>]`
-（X-01～X-16：检索与 SQLite oracle 比对、分页、越权裁剪、标签上限零写、导入保留 ID/
-计数器/重放/重复/冲突/伪造/非法 ID、删除恢复与越权、缺操作拒绝、预览白名单、旧端点与
-版本零回归）。既有 `verify_featurepack_service.py` / `verify_featurepack_editor.py` 仍须全绿。
+| 文件 | SHA-256[:16]（NOTES-008 r3，2026-11-28） |
+|---|---|
+| fp_editor.at | `4876683f6355871b` |
+| fp_host.at | `912ecdd0cd34a56c` |
+| pac.at | `2d3a5370ba7878dd` |
+| package.at | `c577b71b0249fba6` |
+
+**永久验证入口**：
+- `python tests/basic/verify_featurepack_extensions.py [--service-exe <back.exe>]`
+  （X-01～X-24：检索与 SQLite oracle 比对、LIKE 元字符字面匹配、分页、越权裁剪、
+  limit/非数组 book_ids 拒绝、标签上限/坏输入零写、UTF-8 字节上限、导入保留 ID/
+  规范化/槽占用/逐条隔离/越权既有行/重放/重复/冲突/伪造/非法 ID、删除恢复（含
+  `get` 返回 trashed）与越权、缺操作拒绝、预览白名单与保尾、旧端点与版本零回归）。
+  被测 exe 绑定本检出（`rust-workspace` 成员 → target-dir → debug exe，且与当前源码
+  一致）；缺失/陈旧 = 具名准备失败（exit 3），测试内不构建。
+- `python tests/basic/verify_featurepack_editor.py --profile vue` 含 P-1：真实组件点
+  Preview 后 DOM 读回（白名单文本、无 script/img/a 节点与 src/href/on* 属性、零外部
+  请求）→ 点 Edit 回编辑且草稿逐字不变。
+- 既有 `verify_featurepack_service.py` / `verify_featurepack_editor.py` 仍须全绿
+  （vm 轨按「相对基线零回归」口径，基线 7 条 create 链红另立计划）。
