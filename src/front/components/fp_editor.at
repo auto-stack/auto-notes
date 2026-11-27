@@ -22,16 +22,23 @@
 // "./components" }`；跨仓宿主 `dep notes-fp { path: "<auto-notes>/src/front/
 // components" }` 后同款 package use 或点名 use。
 
+// NOTES-008 T-05：预览为组件本地 UI 状态（model），既有 props 合同不变——
+// 宿主无需改动即可获得「预览/编辑」切换。
+use fp_host: fp_preview_text
+
 widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: str, conflict_revision: int, server_body: str, on_draft_edit: msg, on_submit_text: msg, on_rebase: msg) {
     // Rebase 内部消息名 = on_rebase 派生监听名（T-03 裁定③：内部名≠派生名则
     // 回调死路；r7-t19-20 工具链实测复证）。
-    msg { DraftEdit(str), SubmitText(str), Rebase }
+    msg { DraftEdit(str), SubmitText(str), Rebase, TogglePreview }
 
     model {
         // 提取镜像：仅作 @input 实参类型证据（生成器按臂体对 v 的字符串
         // 用法产出 target.value 提取——纯 emit 通道无臂则绑定裸事件对象，
         // T-03 实测）。不承载契约状态：草稿权威在宿主 draft_text 往返。
         var last_text str = ""
+        // 预览（NOTES-008）：本地开关 + 由当前草稿渲染的纯文本（白名单子集）。
+        var show_preview bool = false
+        var preview_text str = ""
     }
 
     view {
@@ -61,6 +68,19 @@ widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: st
                 if .save_state == "conflict" {
                     text "Conflict" { style: "text-xs text-amber-600" }
                 }
+                row {
+                    style: "items-center gap-1 w-auto ml-auto"
+                    button {
+                        onclick: .TogglePreview
+                        text "Preview" { style: "text-xs" }
+                    }
+                    if .show_preview {
+                        button {
+                            onclick: .TogglePreview
+                            text "Edit" { style: "text-xs" }
+                        }
+                    }
+                }
             }
 
             // ── 冲突横幅：输入保留 + 服务器版本供比较 + rebase ──────
@@ -81,12 +101,20 @@ widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: st
                 }
             }
 
-            // ── 草稿正文（prop 往返双向绑定） ───────────────────────
-            textarea {
-                value: .draft_text
-                oninput: .DraftEdit
-                placeholder: "FP body"
-                style: "w-full h-24 text-sm leading-6 bg-transparent border-0 outline-none resize-none text-foreground"
+            // ── 草稿正文（prop 往返双向绑定）／预览（NOTES-008） ─────
+            if .show_preview {
+                col {
+                    style: "items-stretch gap-1 w-full"
+                    text .preview_text { style: "w-full min-h-24 text-sm leading-6 text-foreground whitespace-pre-wrap" }
+                    text "预览仅渲染受限 Markdown 子集（不执行脚本、不加载外链）" { style: "text-xs text-muted-foreground" }
+                }
+            } else {
+                textarea {
+                    value: .draft_text
+                    oninput: .DraftEdit
+                    placeholder: "FP body"
+                    style: "w-full h-24 text-sm leading-6 bg-transparent border-0 outline-none resize-none text-foreground"
+                }
             }
 
             // ── 提交 ────────────────────────────────────────────────
@@ -101,6 +129,19 @@ widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: st
     }
 
     on {
-        .DraftEdit(v) -> { .last_text = v }
+        .DraftEdit(v) -> {
+            .last_text = v
+            if .show_preview {
+                .preview_text = fp_preview_text(v)
+            }
+        }
+        .TogglePreview -> {
+            if .show_preview {
+                .show_preview = false
+            } else {
+                .show_preview = true
+                .preview_text = fp_preview_text(.draft_text)
+            }
+        }
     }
 }

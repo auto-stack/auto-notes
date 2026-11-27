@@ -129,3 +129,85 @@ fn fp_receipt_payload(operation_id str) str {
 fn fp_result_current(key str, gen int, cur_key str, cur_gen int) bool {
     return key == cur_key && gen == cur_gen
 }
+
+// ═══════════════════════════════════════════════════════════
+// 预览渲染（NOTES-008 T-05）：受限 Markdown 子集 → 纯文本形态。
+// 白名单：粗体/斜体/行内代码去标记、围栏代码块缩进呈现、引用前缀、列表与
+// 标题原样、链接与图片只保留可见文字。输出一律纯文本（不产 HTML），因此
+// 不执行脚本、不加载外链资源——这是安全性的机制保证，不依赖 sanitizer。
+// ═══════════════════════════════════════════════════════════
+
+/// Markdown 子集 → 预览纯文本。
+pub fn fp_preview_text(body str) str {
+    var out str = ""
+    let lines = body.split("\n")
+    var in_fence bool = false
+    for ln in lines {
+        let raw str = ln
+        let t str = raw.trim()
+        if t.starts_with("```") {
+            in_fence = !in_fence
+        } else {
+            if in_fence {
+                out = out + "    " + raw
+                out = out + "\n"
+            } else {
+                if t.starts_with("> ") {
+                    out = out + "│ " + fp_preview_inline(t.substr(2, t.len() - 2))
+                    out = out + "\n"
+                } else {
+                    out = out + fp_preview_inline(raw)
+                    out = out + "\n"
+                }
+            }
+        }
+    }
+    return out.trim()
+}
+
+/// 行内标记清理：`**`/`*`/反引号去标记；`[text](url)`→text；`![alt](url)`→alt。
+pub fn fp_preview_inline(s str) str {
+    var t str = s
+    t = t.replace("**", "")
+    t = t.replace("*", "")
+    t = t.replace("`", "")
+    t = t.replace("~~", "")
+    t = fp_preview_unlink(t, "![")
+    t = fp_preview_unlink(t, "[")
+    return t
+}
+
+/// 把 `[` 起始的链接/图片压成可见文字（丢弃 (url) 部分）。扫描有界：
+/// 命中的 `](` 后找最近 `)`；异常形态原样保留（不猜）。
+fn fp_preview_unlink(src str, open_mark str) str {
+    var out str = ""
+    var rest str = src
+    var guard int = 0
+    while guard < 64 {
+        guard = guard + 1
+        let p int = rest.find(open_mark)
+        if p < 0 {
+            out = out + rest
+            break
+        }
+        out = out + rest.substr(0, p)
+        let tail str = rest.substr(p + open_mark.len(), rest.len() - p - open_mark.len())
+        let q int = tail.find("](")
+        if q < 0 {
+            out = out + open_mark
+            rest = tail
+        } else {
+            let label str = tail.substr(0, q)
+            let after str = tail.substr(q + 2, tail.len() - q - 2)
+            let r int = after.find(")")
+            if r < 0 {
+                out = out + open_mark
+                rest = tail
+            } else {
+                out = out + label
+                rest = after.substr(r + 1, after.len() - r - 1)
+            }
+        }
+    }
+    return out
+}

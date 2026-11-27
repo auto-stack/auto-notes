@@ -22,6 +22,7 @@ use auto.http
 use assets
 use entry_adapters
 use repository
+use fp_ext: fp_set_tags, fp_search, fp_import, fp_delete_note, fp_restore_note
 use p2probe
 
 // ═══════════════════════════════════════════════════════════
@@ -743,4 +744,65 @@ pub fn entry_ink_save(note_id int, operation_id str, image_path str, image_name 
 
 pub fn entry_ink_get(note_id int) str {
     return entry_adapters.ink_get(note_id)
+}
+
+// ═══════════════════════════════════════════════════════════
+// NOTES-008：FeaturePack 扩展委托（版本门/attempt 门与既有端点同律；
+// 端点仍为 notes.fpack/1，不升版本）。
+// ═══════════════════════════════════════════════════════════
+
+pub fn fp_tags(cred str, interface_version str, attempt_id str, note_id str, expected_revision int, tags_json str, operation_id str) str {
+    var g1 str = fp_version_gate(interface_version)
+    if g1 != "" {
+        return g1
+    }
+    var g2 str = fp_attempt_gate(attempt_id)
+    if g2 != "" {
+        return g2
+    }
+    return fp_set_tags(cred, note_id, expected_revision, tags_json, operation_id)
+}
+
+pub fn fp_search_notes(cred str, interface_version str, query str, book_ids_json str, cursor int, limit int) str {
+    var g1 str = fp_version_gate(interface_version)
+    if g1 != "" {
+        return g1
+    }
+    return fp_search(cred, query, book_ids_json, cursor, limit)
+}
+
+pub fn fp_import_notes(cred str, interface_version str, attempt_id str, entries_json str, on_conflict str, operation_id str) str {
+    var g1 str = fp_version_gate(interface_version)
+    if g1 != "" {
+        return g1
+    }
+    var g2 str = fp_attempt_gate(attempt_id)
+    if g2 != "" {
+        return g2
+    }
+    return fp_import(cred, entries_json, on_conflict, operation_id)
+}
+
+pub fn fp_delete(cred str, interface_version str, attempt_id str, note_id str, expected_revision int, operation_id str) str {
+    var g1 str = fp_version_gate(interface_version)
+    if g1 != "" {
+        return g1
+    }
+    var g2 str = fp_attempt_gate(attempt_id)
+    if g2 != "" {
+        return g2
+    }
+    return fp_delete_note(cred, note_id, expected_revision, operation_id)
+}
+
+pub fn fp_restore(cred str, interface_version str, attempt_id str, note_id str, expected_revision int, operation_id str) str {
+    var g1 str = fp_version_gate(interface_version)
+    if g1 != "" {
+        return g1
+    }
+    var g2 str = fp_attempt_gate(attempt_id)
+    if g2 != "" {
+        return g2
+    }
+    return fp_restore_note(cred, note_id, expected_revision, operation_id)
 }

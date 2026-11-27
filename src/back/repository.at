@@ -79,11 +79,11 @@ pub fn db_path() str {
 
 /// SQL 字符串字面量：单引号包裹 + 内部 ' 翻倍（bundled SQLite DQS=0，
 /// 双引号是标识符不是字面量——json.encode 的双引号在 VALUES/WHERE 里必炸）。
-fn sql_str(s str) str {
+pub fn sql_str(s str) str {
     return "'" + s.replace("'", "''") + "'"
 }
 
-fn parse_int(s str) int {
+pub fn parse_int(s str) int {
     var r int = 0
     var neg bool = false
     var i int = 0
@@ -201,7 +201,7 @@ pub fn nid_of(id int) str {
 /// request_id 校验（F-001-06/SD-06）：非空、≤100 字符、仅 [A-Za-z0-9._:-]。
 /// SQLite 时代 request_id 是表键不是路径（穿越类已结构性消除），校验仍拒绝
 /// 引号/斜杠/控制字符，保证键的语义与日志/导出安全。
-fn valid_request_id(rid str) bool {
+pub fn valid_request_id(rid str) bool {
     if rid == "" {
         return false
     }
@@ -420,7 +420,7 @@ fn open_ready_schema_only(db SqliteDb, op str) str {
 
 /// 读写共用的就绪入口：文件背衬验证 → 结构探针（全只读）→ 必要时一次性慢
 /// 路径 → legacy 升级状态机（就绪后只读）。返回 "" = 可安全读写。
-fn open_ready(db SqliteDb, op str) str {
+pub fn open_ready(db SqliteDb, op str) str {
     var t0 int = time.now_ms()
     if conn_is_file_backed(db) == false {
         print("storage_error op=" + op + " phase=open err=storage_unavailable")
@@ -446,7 +446,7 @@ fn open_ready(db SqliteDb, op str) str {
 /// 写连接背衬校验（write 路径在 BEGIN IMMEDIATE 前调用）：两次打开之间若
 /// 文件被外部锁住，第二次 sqlite.open 会回退内存库——不校验就会把写落进
 /// 幽灵库并假报成功。
-fn write_conn_ok(db SqliteDb, op str) str {
+pub fn write_conn_ok(db SqliteDb, op str) str {
     if conn_is_file_backed(db) == false {
         print("storage_error op=" + op + " phase=write_open err=storage_unavailable")
         return "storage_unavailable"
@@ -1915,7 +1915,7 @@ pub fn migrate_legacy_at(legacy_path str) str {
     return "{\"attempted\":true,\"migrated\":" + json.encode(migrated_n) + ",\"skipped_existing\":false,\"saved\":" + saved_str + ",\"err\":\"\",\"backup_file\":" + json.encode(bdst) + ",\"corrupted\":[" + corrupted + "]}"
 }
 
-fn next_counter_on(db SqliteDb) int {
+pub fn next_counter_on(db SqliteDb) int {
     var sql1 str = "SELECT COALESCE(MAX(CAST(legacy_id AS INTEGER)),0)+1 FROM notes"
     var rows List<List<str>> = db.query(sql1)
     var v int = 1
@@ -1943,7 +1943,7 @@ fn next_counter_on(db SqliteDb) int {
 /// - 旧行（intent 空：升级导入的旧收据 / v1 三列请求行）：类型/意图/原修订
 ///   不可完整恢复（t18 决策制品）→ 一律 request_conflict。绝不通配确认、
 ///   绝不编造 rev1；原收据经 read_receipt 仍可查询，旧对象保持不变。
-fn replay_in_txn(db SqliteDb, rid str, kind str, note_id str, intent str) str {
+pub fn replay_in_txn(db SqliteDb, rid str, kind str, note_id str, intent str) str {
     if rid == "" {
         return ""
     }
@@ -1976,7 +1976,7 @@ fn replay_in_txn(db SqliteDb, rid str, kind str, note_id str, intent str) str {
     return "{\"ok\":true,\"err_code\":\"\",\"note\":" + doc + ",\"receipt\":" + rc + ",\"replayed\":true}"
 }
 
-fn load_doc_json_on(db SqliteDb, note_id str) str {
+pub fn load_doc_json_on(db SqliteDb, note_id str) str {
     var esc str = json.encode(note_id)
     var sql str = "SELECT " + note_select_cols() + " FROM notes WHERE note_id=" + sql_str(note_id)
     var rows List<List<str>> = db.query(sql)
@@ -2042,7 +2042,7 @@ fn tags_json_of(item_json str) str {
     return "[]"
 }
 
-fn note_select_cols() str {
+pub fn note_select_cols() str {
     return "note_id, legacy_id, revision, title, body, tags_json, color, pinned, state, folder, seq, created_at, updated_at"
 }
 
@@ -2213,7 +2213,7 @@ fn fp_policy_path() str {
 /// policy 文件格式：
 /// {"entries":[{"cred":"<hex>","principal":"fp-reader",
 ///   "operations":["capture","read"],"book_scopes":["book:abc"]}]}
-fn fp_policy_entry(cred str, operation str) str {
+pub fn fp_policy_entry(cred str, operation str) str {
     if cred == "" {
         return ""
     }
@@ -2247,7 +2247,7 @@ fn fp_policy_entry(cred str, operation str) str {
 }
 
 /// 条目 JSON → principal（未命中/缺字段 → ""）。
-fn fp_entry_principal(entry_json str) str {
+pub fn fp_entry_principal(entry_json str) str {
     if entry_json == "" {
         return ""
     }
@@ -2257,7 +2257,7 @@ fn fp_entry_principal(entry_json str) str {
 }
 
 /// 条目 JSON → book_scopes JSON 数组串（缺字段 → "[]"）。
-fn fp_entry_scopes(entry_json str) str {
+pub fn fp_entry_scopes(entry_json str) str {
     if entry_json == "" {
         return "[]"
     }
@@ -2268,7 +2268,7 @@ fn fp_entry_scopes(entry_json str) str {
 
 /// 作用域判定：book_id ∈ scopes JSON 数组。book_id 为空 = 无来源便签，
 /// FeaturePack 宿主不可见（数据归属：主应用全量，宿主按授权书）。
-fn fp_scope_allows(scopes_json str, book_id str) bool {
+pub fn fp_scope_allows(scopes_json str, book_id str) bool {
     if book_id == "" {
         return false
     }
@@ -2283,17 +2283,17 @@ fn fp_scope_allows(scopes_json str, book_id str) bool {
     return false
 }
 
-fn fp_deny(detail str) str {
+pub fn fp_deny(detail str) str {
     return "{\"ok\":false,\"err_code\":\"permission_denied\",\"err_detail\":" + json.encode(detail) + "}"
 }
 
-fn fp_not_found() str {
+pub fn fp_not_found() str {
     return "{\"ok\":false,\"err_code\":\"not_found\"}"
 }
 
 /// fp 请求键：principal 化的 operation_id（requests 表主键字符集律同
 /// valid_request_id；组合键 ≤100 字符）。
-fn fp_request_key(principal str, operation_id str) str {
+pub fn fp_request_key(principal str, operation_id str) str {
     return "fp:" + principal + ":" + operation_id
 }
 
@@ -2306,7 +2306,7 @@ fn fp_request_key(principal str, operation_id str) str {
 /// 返回 "" = 合法，否则 err_detail（业务前拒绝，无写入）。锚语义仍归 Reader。
 /// 局限（在案）：chapter 的 int 类型性与数值型字符串的 as_int 宽容度未核——
 /// 错类型反例走 locator/数组/缺字段面（S-02 实证）。
-fn fp_source_validate(source_json str) str {
+pub fn fp_source_validate(source_json str) str {
     var src = json.parse(source_json)
     var bid str = json.as_string(json.get(src, "book_id"))
     if bid == "" {
@@ -2371,7 +2371,7 @@ fn fp_source_validate(source_json str) str {
 /// 回访出口可用）；旧 fp 行（只有 book_id）/残缺/异构来源 = incomplete——
 /// 行保持可读，宿主显示「来源不完整」且回访入口不可用（明确不可回访状态，
 /// 绝不静默丢弃或伪装 ok）。
-fn fp_source_status(source_raw str) str {
+pub fn fp_source_status(source_raw str) str {
     if fp_source_validate(source_raw) == "" {
         return "ok"
     }
@@ -2379,7 +2379,7 @@ fn fp_source_status(source_raw str) str {
 }
 
 /// 来源快照提取 book_id（校验通过后调用，非空有保证）。
-fn fp_source_book_id(source_json str) str {
+pub fn fp_source_book_id(source_json str) str {
     if source_json == "" {
         return ""
     }
@@ -2396,7 +2396,7 @@ fn fp_source_book_id(source_json str) str {
 }
 
 /// 文本上限（契约 §5：1..=16384 字节，保留原 Unicode）。
-fn fp_text_ok(text str) bool {
+pub fn fp_text_ok(text str) bool {
     var n int = text.len()
     if n < 1 {
         return false

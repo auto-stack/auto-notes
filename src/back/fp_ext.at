@@ -1,0 +1,672 @@
+// fp_ext.at — NOTES-008 FeaturePack 扩展（同一 interface_version：notes.fpack/1）。
+//
+// 五个能力（NOTES-008 §1）：
+//   tags     POST /api/fp/v1/tags     {cred, interface_version, note_id, expected_revision, tags_json, operation_id}
+//   search   POST /api/fp/v1/search   {cred, interface_version, query, book_ids_json, cursor, limit}
+//   import   POST /api/fp/v1/import   {cred, interface_version, entries_json, on_conflict, operation_id}
+//   delete   POST /api/fp/v1/delete   {cred, interface_version, note_id, expected_revision, operation_id}
+//   restore  POST /api/fp/v1/restore  {cred, interface_version, note_id, expected_revision, operation_id}
+//
+// 边界（冻结不动的面）：既有五端点字节兼容；source 7 键闭集不变；`GET /api/health`
+// 逐字不变；版本门与 attempt 门在 db 层（同既有端点）。检索规模决策（NOTES-008 T-00
+// 探针，用户裁定）：LIKE 全表 + 明确上限，不引 FTS5；单查 >500ms 或笔记量 >10 万时重评。
+// `note_id` 导入命名空间（r2 裁定）：`^n-[0-9]+$` 且未占用，或 `[A-Za-z0-9._:-]{1,64}`。
+
+use repository: db_path, open_repository, open_ready, write_conn_ok, load_doc_json_on, next_counter_on, replay_in_txn, fp_policy_entry, fp_entry_scopes, fp_entry_principal, fp_scope_allows, fp_deny, fp_not_found, fp_request_key, fp_source_validate, fp_source_book_id, fp_source_status, fp_text_ok, sql_str, parse_int, note_select_cols, valid_request_id
+
+fn fe_envelope_err(code str, detail str) str {
+    if detail == "" {
+        return "{\"ok\":false,\"err_code\":\"" + code + "\"}"
+    }
+    return "{\"ok\":false,\"err_code\":\"" + code + "\",\"err_detail\":" + json.encode(detail) + "}"
+}
+
+/// 标签规范化：[] 或 ≤10 个非空字符串、每个 ≤32 字节；非法 → ""。
+fn fe_tags_norm(tags_json str) str {
+    var t str = tags_json.trim()
+    if t == "" {
+        return "[]"
+    }
+    var arr = null
+    try {
+        arr = json.parse(t)
+    } catch {
+        return ""
+    }
+    var n int = json.len(arr)
+    if n > 10 {
+        return ""
+    }
+    var out str = "["
+    var i int = 0
+    for i in 0..n {
+        var v = json.get_at(arr, i)
+        var s str = json.as_string(v)
+        if s == "" {
+            return ""
+        }
+        if s.len() > 32 {
+            return ""
+        }
+        if i > 0 {
+            out = out + ","
+        }
+        out = out + json.encode(s)
+    }
+    out = out + "]"
+    return out
+}
+
+/// 导入用 note_id 校验（r2 收窄规则）：返回 "" = 合法。
+fn fe_note_id_ok(note_id str) str {
+    if note_id == "" {
+        return "note_id required"
+    }
+    if note_id.len() > 64 {
+        return "note_id too long (<=64)"
+    }
+    if note_id.find("..") >= 0 {
+        return "note_id must not contain '..'"
+    }
+    var is_n bool = false
+    if note_id.starts_with("n-") {
+        is_n = true
+    }
+    if is_n {
+        let rest str = note_id.substr(2, note_id.len() - 2)
+        if rest == "" {
+            return "note_id n- form requires digits"
+        }
+        var d int = 0
+        var all_digits bool = true
+        for c in rest {
+            let cp int = c as int
+            if cp < 48 {
+                all_digits = false
+            }
+            if cp > 57 {
+                all_digits = false
+            }
+            d = d + 1
+        }
+        if !all_digits {
+            return "note_id n- form requires digits"
+        }
+        return ""
+    }
+    let allowed str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:-"
+    for c in note_id {
+        let ch str = "" + c
+        if allowed.find(ch) < 0 {
+            return "note_id contains unsupported character"
+        }
+    }
+    return ""
+}
+
+/// `n-<digits>` 的数值部分（非该形态 → 0）。
+fn fe_n_numeric(note_id str) int {
+    if !note_id.starts_with("n-") {
+        return 0
+    }
+    let rest str = note_id.substr(2, note_id.len() - 2)
+    return rest.to_int()
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// tags
+// ═══════════════════════════════════════════════════════════
+
+pub fn fp_set_tags(cred str, note_id str, expected_revision int, tags_json str, operation_id str) str {
+    var tnorm str = fe_tags_norm(tags_json)
+    if tnorm == "" {
+        return fe_envelope_err("invalid_request", "tags must be an array of <=10 non-empty strings, each <=32 bytes")
+    }
+    var oerr str = open_repository()
+    if oerr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + oerr + "\"}"
+    }
+    var entry str = fp_policy_entry(cred, "tags")
+    if entry == "" {
+        return fp_deny("tags not authorized for this credential")
+    }
+    var scopes str = fp_entry_scopes(entry)
+    var principal str = fp_entry_principal(entry)
+    if principal == "" {
+        return fp_deny("policy entry missing principal")
+    }
+    var db SqliteDb = sqlite.open(db_path())
+    db.exec("PRAGMA busy_timeout=5000")
+    var werr str = write_conn_ok(db, "fp_tags")
+    if werr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + werr + "\"}"
+    }
+    var brows List<List<str>> = db.query("SELECT book_id FROM notes WHERE note_id=" + sql_str(note_id))
+    if brows.len() < 1 {
+        return fp_not_found()
+    }
+    var brow = brows[0]
+    if fp_scope_allows(scopes, brow[0]) == false {
+        return fp_deny("book not in authorization scopes")
+    }
+    var rid str = fp_request_key(principal, operation_id)
+    if valid_request_id(rid) == false {
+        return "{\"ok\":false,\"err_code\":\"invalid_request\"}"
+    }
+    var intent str = "fp1|tags|" + json.encode(principal) + "|" + json.encode(operation_id) + "|" + json.encode(note_id) + "|" + json.encode(expected_revision) + "|" + json.encode(tnorm)
+    var begin int = db.exec("BEGIN IMMEDIATE")
+    if begin < 0 {
+        print("storage_error op=fp_tags phase=begin err=second_writer")
+        return "{\"ok\":false,\"err_code\":\"second_writer\"}"
+    }
+    var dup str = replay_in_txn(db, rid, "fp_tags", note_id, intent)
+    if dup != "" {
+        var fin int = db.exec("COMMIT")
+        return dup
+    }
+    var rows List<List<str>> = db.query("SELECT revision FROM notes WHERE note_id=" + sql_str(note_id))
+    if rows.len() < 1 {
+        db.exec("ROLLBACK")
+        return fp_not_found()
+    }
+    var row0 = rows[0]
+    var cur_rev int = parse_int(row0[0])
+    if cur_rev != expected_revision {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"revision_conflict\",\"current_revision\":" + json.encode(cur_rev) + "}"
+    }
+    var new_rev int = expected_revision + 1
+    var upd int = db.exec("UPDATE notes SET revision=" + json.encode(new_rev) + ", tags_json=" + sql_str(tnorm) + " WHERE note_id=" + sql_str(note_id))
+    if upd < 0 {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var udoc str = load_doc_json_on(db, note_id)
+    var urc int = db.exec("INSERT OR IGNORE INTO requests(request_id, note_id, kind, rev, doc_json, intent) VALUES(" + sql_str(rid) + ", " + sql_str(note_id) + ", 'fp_tags', " + json.encode(new_rev) + ", " + sql_str(udoc) + ", " + sql_str(intent) + ")")
+    if urc < 0 {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var commit int = db.exec("COMMIT")
+    if commit < 0 {
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var doc str = load_doc_json_on(db, note_id)
+    var rc str = "{\"schema_version\":1,\"request_id\":" + json.encode(rid)
+    rc = rc + ",\"note_id\":" + json.encode(note_id) + ",\"revision\":" + json.encode(new_rev) + ",\"status\":\"committed\"}"
+    return "{\"ok\":true,\"err_code\":\"\",\"note\":" + doc + ",\"receipt\":" + rc + ",\"replayed\":false}"
+}
+
+// ═══════════════════════════════════════════════════════════
+// search（跨书；范围 = 授权 book_scopes ∩ book_ids）
+// ═══════════════════════════════════════════════════════════
+
+pub fn fp_search(cred str, query str, book_ids_json str, cursor int, limit int) str {
+    var q str = query.trim()
+    if q == "" {
+        return fe_envelope_err("invalid_request", "query required")
+    }
+    if q.len() > 200 {
+        return fe_envelope_err("invalid_request", "query too long (<=200 bytes)")
+    }
+    var lim int = limit
+    if lim < 1 {
+        lim = 20
+    }
+    if lim > 100 {
+        lim = 100
+    }
+    var db SqliteDb = sqlite.open(db_path())
+    db.exec("PRAGMA busy_timeout=3000")
+    var oerr str = open_ready(db, "fp_search")
+    if oerr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + oerr + "\"}"
+    }
+    var entry str = fp_policy_entry(cred, "search")
+    if entry == "" {
+        return fp_deny("search not authorized for this credential")
+    }
+    var scopes str = fp_entry_scopes(entry)
+    // 目标书集合：显式 book_ids（裁剪为授权内）或全部授权范围。
+    var books List<str> = []
+    if book_ids_json.trim() != "" {
+        var want = null
+        try {
+            want = json.parse(book_ids_json)
+        } catch {
+            return fe_envelope_err("invalid_request", "book_ids_json must be a JSON array")
+        }
+        var wn int = json.len(want)
+        var wi int = 0
+        for wi in 0..wn {
+            var wv = json.get_at(want, wi)
+            var wb str = json.as_string(wv)
+            if wb != "" {
+                if fp_scope_allows(scopes, wb) {
+                    books.push(wb)
+                }
+            }
+        }
+    } else {
+        var scr = json.parse(scopes)
+        var sn int = json.len(scr)
+        var si int = 0
+        for si in 0..sn {
+            var sv = json.get_at(scr, si)
+            var sb str = json.as_string(sv)
+            if sb != "" {
+                books.push(sb)
+            }
+        }
+    }
+    var nb int = books.len()
+    if nb == 0 {
+        return "{\"ok\":true,\"err_code\":\"\",\"items\":[],\"total\":0}"
+    }
+    var in_list str = ""
+    var bi int = 0
+    for bi in 0..nb {
+        if bi > 0 {
+            in_list = in_list + ","
+        }
+        in_list = in_list + sql_str(books[bi])
+    }
+    // 大小写折叠：SQLite lower() 两侧一致（ASCII 折叠；CJK 无大小写）；
+    // 子串匹配不做分词（CJK 连续子串，如实标注）。
+    var pat str = sql_str("%" + q + "%")
+    var where str = " WHERE state='active' AND book_id IN (" + in_list + ") AND (lower(title) LIKE lower(" + pat + ") OR lower(body) LIKE lower(" + pat + ") OR lower(tags_json) LIKE lower(" + pat + "))"
+    var cnt_rows List<List<str>> = db.query("SELECT COUNT(*) FROM notes" + where)
+    var total int = 0
+    if cnt_rows.len() > 0 {
+        var cr = cnt_rows[0]
+        total = parse_int(cr[0])
+    }
+    var sql str = "SELECT " + note_select_cols() + ", book_id, source_json FROM notes" + where
+    if cursor > 0 {
+        sql = sql + " AND seq < " + json.encode(cursor)
+    }
+    var lim1 int = lim + 1
+    sql = sql + " ORDER BY seq DESC LIMIT " + json.encode(lim1)
+    var rows List<List<str>> = db.query(sql)
+    var n int = rows.len()
+    var has_more bool = false
+    if n > lim {
+        has_more = true
+        n = lim
+    }
+    var out str = "{\"ok\":true,\"err_code\":\"\",\"items\":["
+    var i int = 0
+    var last_seq int = 0
+    for i in 0..n {
+        var row = rows[i]
+        var fields str = fe_row_fields(row)
+        if i > 0 {
+            out = out + ","
+        }
+        out = out + "{" + fields + ",\"book_id\":" + json.encode(row[13]) + "}"
+        last_seq = parse_int(row[10])
+    }
+    out = out + "]"
+    out = out + ",\"total\":" + json.encode(total)
+    if has_more {
+        out = out + ",\"next_cursor\":" + json.encode(last_seq)
+    }
+    out = out + "}"
+    return out
+}
+
+/// 行 → 搜索条目字段（不带花括号；note 投影子集，book_id 由调用方追加）。
+fn fe_row_fields(row List<str>) str {
+    var out str = "\"note_id\":" + json.encode(row[0])
+    out = out + ",\"revision\":" + sql_num(row[2])
+    out = out + ",\"title\":" + sql_str_text(row[3])
+    out = out + ",\"body\":" + sql_str_text(row[4])
+    out = out + ",\"tags\":" + sql_str_text(row[5])
+    out = out + ",\"state\":" + sql_str_text(row[8])
+    out = out + ",\"seq\":" + sql_num(row[10])
+    return out
+}
+
+/// 文本列 → JSON 字符串字面量（DB 返回值已是原文，直接转义）。
+fn sql_str_text(s str) str {
+    return json.encode(s)
+}
+
+/// 整数列（DB 文本形态）→ JSON 数字。
+fn sql_num(s str) str {
+    return json.encode(parse_int(s))
+}
+
+// ═══════════════════════════════════════════════════════════
+// import（保留 note_id；逐条回执；同 operation_id 幂等重放）
+// ═══════════════════════════════════════════════════════════
+
+pub fn fp_import(cred str, entries_json str, on_conflict str, operation_id str) str {
+    var mode str = on_conflict
+    if mode == "" {
+        mode = "skip"
+    }
+    if mode != "skip" {
+        if mode != "replace" {
+            return fe_envelope_err("invalid_request", "on_conflict must be skip|replace")
+        }
+    }
+    var entries = null
+    try {
+        entries = json.parse(entries_json)
+    } catch {
+        return fe_envelope_err("invalid_request", "entries_json must be a JSON array")
+    }
+    var en int = json.len(entries)
+    if en < 1 {
+        return fe_envelope_err("invalid_request", "entries required")
+    }
+    if en > 200 {
+        return fe_envelope_err("invalid_request", "entries too many (<=200 per request)")
+    }
+    var oerr str = open_repository()
+    if oerr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + oerr + "\"}"
+    }
+    var entry str = fp_policy_entry(cred, "import")
+    if entry == "" {
+        return fp_deny("import not authorized for this credential")
+    }
+    var scopes str = fp_entry_scopes(entry)
+    var principal str = fp_entry_principal(entry)
+    if principal == "" {
+        return fp_deny("policy entry missing principal")
+    }
+    var rid str = fp_request_key(principal, operation_id)
+    if valid_request_id(rid) == false {
+        return "{\"ok\":false,\"err_code\":\"invalid_request\"}"
+    }
+    var db SqliteDb = sqlite.open(db_path())
+    db.exec("PRAGMA busy_timeout=5000")
+    var werr str = write_conn_ok(db, "fp_import")
+    if werr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + werr + "\"}"
+    }
+    var intent str = "fp1|import|" + json.encode(principal) + "|" + json.encode(operation_id) + "|" + json.encode(mode) + "|" + json.encode(entries_json)
+    var begin int = db.exec("BEGIN IMMEDIATE")
+    if begin < 0 {
+        print("storage_error op=fp_import phase=begin err=second_writer")
+        return "{\"ok\":false,\"err_code\":\"second_writer\"}"
+    }
+    var dup str = replay_in_txn(db, rid, "fp_import", "", intent)
+    if dup != "" {
+        var fin0 int = db.exec("COMMIT")
+        return dup
+    }
+    var now int = time.now_sec()
+    var receipts str = ""
+    var nr int = 0
+    var counter int = next_counter_on(db)
+    var ci int = 0
+    for ci in 0..en {
+        var item = json.get_at(entries, ci)
+        var note_id str = ""
+        try {
+            note_id = json.as_string(json.get(item, "note_id"))
+        } catch {
+            note_id = ""
+        }
+        var why str = fe_note_id_ok(note_id)
+        var src_json str = ""
+        try {
+            src_json = json.as_string(json.get(item, "source_json"))
+        } catch {
+            src_json = ""
+        }
+        var text str = ""
+        try {
+            text = json.as_string(json.get(item, "text"))
+        } catch {
+            text = ""
+        }
+        var tags_raw str = "[]"
+        try {
+            tags_raw = json.as_string(json.get(item, "tags_json"))
+        } catch {
+            tags_raw = "[]"
+        }
+        var tags str = ""
+        if why == "" {
+            tags = fe_tags_norm(tags_raw)
+            if tags == "" {
+                why = "tags invalid"
+            }
+        }
+        var book_id str = ""
+        if why == "" {
+            if src_json == "" {
+                why = "source_json required"
+            }
+            if why == "" {
+                let sv str = fp_source_validate(src_json)
+                if sv != "" {
+                    why = sv
+                }
+            }
+            if why == "" {
+                if !fp_text_ok(text) {
+                    why = "text length out of 1..=16384"
+                }
+            }
+            if why == "" {
+                book_id = fp_source_book_id(src_json)
+                if book_id == "" {
+                    why = "source.book_id required"
+                }
+            }
+            if why == "" {
+                if fp_scope_allows(scopes, book_id) == false {
+                    why = "book not in authorization scopes"
+                }
+            }
+        }
+        if why != "" {
+            nr = nr + 1
+            receipts = fe_append_receipt(receipts, note_id, "invalid", why, 0)
+        } else {
+            var erows List<List<str>> = db.query("SELECT revision, title, body, tags_json, source_json, created_at FROM notes WHERE note_id=" + sql_str(note_id))
+            var exists bool = false
+            if erows.len() > 0 {
+                exists = true
+            }
+            if exists {
+                var erow = erows[0]
+                var same bool = true
+                if erow[2] != text {
+                    same = false
+                }
+                if erow[3] != tags {
+                    same = false
+                }
+                if erow[4] != src_json {
+                    same = false
+                }
+                if same {
+                    nr = nr + 1
+                    receipts = fe_append_receipt(receipts, note_id, "duplicate", "", parse_int(erow[0]))
+                } else {
+                    if mode == "replace" {
+                        var rev_old int = parse_int(erow[0])
+                        var rev_new int = rev_old + 1
+                        let quote str = fe_quote_of(src_json)
+                        var upd int = db.exec("UPDATE notes SET revision=" + json.encode(rev_new) + ", title=" + sql_str(quote) + ", body=" + sql_str(text) + ", tags_json=" + sql_str(tags) + ", source_json=" + sql_str(src_json) + ", updated_at=" + sql_str(now.to_string()) + " WHERE note_id=" + sql_str(note_id))
+                        if upd < 0 {
+                            db.exec("ROLLBACK")
+                            return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+                        }
+                        nr = nr + 1
+                        receipts = fe_append_receipt(receipts, note_id, "committed", "", rev_new)
+                    } else {
+                        nr = nr + 1
+                        receipts = fe_append_receipt(receipts, note_id, "conflict", "same note_id with different content", parse_int(erow[0]))
+                    }
+                }
+            } else {
+                // 分配 seq：n- 形态沿用其数值（并推进计数器）；其它形态取下一号。
+                var seq int = counter
+                var legacy int = counter
+                var nnum int = fe_n_numeric(note_id)
+                if nnum > 0 {
+                    seq = nnum
+                    legacy = nnum
+                    if nnum >= counter {
+                        counter = nnum + 1
+                    }
+                } else {
+                    counter = counter + 1
+                }
+                let quote2 str = fe_quote_of(src_json)
+                var ca str = now.to_string()
+                var ins int = db.exec("INSERT INTO notes(note_id, legacy_id, revision, title, body, tags_json, color, pinned, state, folder, seq, created_at, updated_at, book_id, source_json) VALUES(" + sql_str(note_id) + ", " + json.encode(legacy) + ", 1, " + sql_str(quote2) + ", " + sql_str(text) + ", " + sql_str(tags) + ", '', 0, 'active', '', " + json.encode(seq) + ", " + sql_str(ca) + ", " + sql_str(now.to_string()) + ", " + sql_str(book_id) + ", " + sql_str(src_json) + ")")
+                if ins < 0 {
+                    db.exec("ROLLBACK")
+                    return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+                }
+                nr = nr + 1
+                receipts = fe_append_receipt(receipts, note_id, "committed", "", 1)
+            }
+        }
+    }
+    if receipts == "" {
+        receipts = "[]"
+    } else {
+        receipts = receipts + "]"
+    }
+    var bump int = db.exec("INSERT INTO meta(k,v) VALUES('counter'," + json.encode(counter) + ") ON CONFLICT(k) DO UPDATE SET v=" + json.encode(counter))
+    var summary str = "{\"schema_version\":1,\"request_id\":" + json.encode(rid) + ",\"kind\":\"import\",\"receipts\":" + receipts + "}"
+    var urc int = db.exec("INSERT OR IGNORE INTO requests(request_id, note_id, kind, rev, doc_json, intent) VALUES(" + sql_str(rid) + ", '', 'fp_import', 1, " + sql_str(summary) + ", " + sql_str(intent) + ")")
+    if urc < 0 {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var commit int = db.exec("COMMIT")
+    if commit < 0 {
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var rc str = "{\"schema_version\":1,\"request_id\":" + json.encode(rid) + ",\"status\":\"committed\",\"receipts\":" + receipts + "}"
+    return "{\"ok\":true,\"err_code\":\"\",\"receipt\":" + rc + ",\"receipts\":" + receipts + ",\"replayed\":false}"
+}
+
+/// 条目回执追加（status ∈ committed|duplicate|conflict|invalid）。
+fn fe_append_receipt(acc str, note_id str, status str, detail str, rev int) str {
+    var out str = acc
+    if out == "" {
+        out = "["
+    } else {
+        out = out + ","
+    }
+    out = out + "{\"note_id\":" + json.encode(note_id) + ",\"status\":\"" + status + "\""
+    if detail != "" {
+        out = out + ",\"err_detail\":" + json.encode(detail)
+    }
+    if rev > 0 {
+        out = out + ",\"revision\":" + json.encode(rev)
+    }
+    out = out + "}"
+    return out
+}
+
+/// source_json 的 quote（title = quote 的既有约定）。
+fn fe_quote_of(src_json str) str {
+    var q str = ""
+    try {
+        var src = json.parse(src_json)
+        q = json.as_string(json.get(src, "quote"))
+    } catch {
+        q = ""
+    }
+    return q
+}
+
+// ═══════════════════════════════════════════════════════════
+// delete / restore（软删；revision 前置；台账 state）
+// ═══════════════════════════════════════════════════════════
+
+pub fn fp_delete_note(cred str, note_id str, expected_revision int, operation_id str) str {
+    return fe_state_change(cred, note_id, expected_revision, operation_id, "trashed", "delete")
+}
+
+pub fn fp_restore_note(cred str, note_id str, expected_revision int, operation_id str) str {
+    return fe_state_change(cred, note_id, expected_revision, operation_id, "active", "restore")
+}
+
+fn fe_state_change(cred str, note_id str, expected_revision int, operation_id str, target_state str, op_name str) str {
+    var oerr str = open_repository()
+    if oerr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + oerr + "\"}"
+    }
+    var entry str = fp_policy_entry(cred, op_name)
+    if entry == "" {
+        return fp_deny(op_name + " not authorized for this credential")
+    }
+    var scopes str = fp_entry_scopes(entry)
+    var principal str = fp_entry_principal(entry)
+    if principal == "" {
+        return fp_deny("policy entry missing principal")
+    }
+    var db SqliteDb = sqlite.open(db_path())
+    db.exec("PRAGMA busy_timeout=5000")
+    var werr str = write_conn_ok(db, "fp_" + op_name)
+    if werr != "" {
+        return "{\"ok\":false,\"err_code\":\"" + werr + "\"}"
+    }
+    var brows List<List<str>> = db.query("SELECT book_id, state, revision FROM notes WHERE note_id=" + sql_str(note_id))
+    if brows.len() < 1 {
+        return fp_not_found()
+    }
+    var brow = brows[0]
+    if fp_scope_allows(scopes, brow[0]) == false {
+        return fp_deny("book not in authorization scopes")
+    }
+    var rid str = fp_request_key(principal, operation_id)
+    if valid_request_id(rid) == false {
+        return "{\"ok\":false,\"err_code\":\"invalid_request\"}"
+    }
+    var intent str = "fp1|" + op_name + "|" + json.encode(principal) + "|" + json.encode(operation_id) + "|" + json.encode(note_id) + "|" + json.encode(expected_revision)
+    var begin int = db.exec("BEGIN IMMEDIATE")
+    if begin < 0 {
+        print("storage_error op=fp_" + op_name + " phase=begin err=second_writer")
+        return "{\"ok\":false,\"err_code\":\"second_writer\"}"
+    }
+    var dup str = replay_in_txn(db, rid, "fp_" + op_name, note_id, intent)
+    if dup != "" {
+        var fin0 int = db.exec("COMMIT")
+        return dup
+    }
+    var cur_state str = brow[1]
+    var cur_rev int = parse_int(brow[2])
+    if cur_state == target_state {
+        db.exec("ROLLBACK")
+        var duprc str = "{\"schema_version\":1,\"request_id\":" + json.encode(rid) + ",\"note_id\":" + json.encode(note_id) + ",\"revision\":" + json.encode(cur_rev) + ",\"status\":\"duplicate\"}"
+        return "{\"ok\":true,\"err_code\":\"\",\"note\":" + load_doc_json_on(db, note_id) + ",\"receipt\":" + duprc + ",\"replayed\":false}"
+    }
+    if cur_rev != expected_revision {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"revision_conflict\",\"current_revision\":" + json.encode(cur_rev) + "}"
+    }
+    var new_rev int = expected_revision + 1
+    var upd int = db.exec("UPDATE notes SET revision=" + json.encode(new_rev) + ", state=" + sql_str(target_state) + ", updated_at=" + sql_str(time.now_sec().to_string()) + " WHERE note_id=" + sql_str(note_id))
+    if upd < 0 {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var udoc str = load_doc_json_on(db, note_id)
+    var urc int = db.exec("INSERT OR IGNORE INTO requests(request_id, note_id, kind, rev, doc_json, intent) VALUES(" + sql_str(rid) + ", " + sql_str(note_id) + ", 'fp_" + op_name + "', " + json.encode(new_rev) + ", " + sql_str(udoc) + ", " + sql_str(intent) + ")")
+    if urc < 0 {
+        db.exec("ROLLBACK")
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var commit int = db.exec("COMMIT")
+    if commit < 0 {
+        return "{\"ok\":false,\"err_code\":\"storage_unwritable\"}"
+    }
+    var doc str = load_doc_json_on(db, note_id)
+    var rc str = "{\"schema_version\":1,\"request_id\":" + json.encode(rid) + ",\"note_id\":" + json.encode(note_id) + ",\"revision\":" + json.encode(new_rev) + ",\"status\":\"committed\"}"
+    return "{\"ok\":true,\"err_code\":\"\",\"note\":" + doc + ",\"receipt\":" + rc + ",\"replayed\":false}"
+}

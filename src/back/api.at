@@ -492,6 +492,36 @@ pub fn fp_update_note(cred str, interface_version str, attempt_id str, note_id s
     return db.fp_update_note(cred, interface_version, attempt_id, note_id, expected_revision, text, operation_id)
 }
 
+/// NOTES-008 扩展：标签写入（数组文本，≤10×32；expected_revision 前置）。
+#[api(method = "POST", path = "/api/fp/v1/tags")]
+pub fn fp_tags(cred str, interface_version str, attempt_id str, note_id str, expected_revision int, tags_json str, operation_id str) str {
+    return db.fp_tags(cred, interface_version, attempt_id, note_id, expected_revision, tags_json, operation_id)
+}
+
+/// NOTES-008 扩展：跨书检索（范围 = 授权 book_scopes ∩ book_ids；游标按 seq 降序）。
+#[api(method = "POST", path = "/api/fp/v1/search")]
+pub fn fp_search(cred str, interface_version str, query str, book_ids_json str, cursor int, limit int) str {
+    return db.fp_search_notes(cred, interface_version, query, book_ids_json, cursor, limit)
+}
+
+/// NOTES-008 扩展：保留 note_id 的导入（逐条回执；同 operation_id 幂等重放）。
+#[api(method = "POST", path = "/api/fp/v1/import")]
+pub fn fp_import(cred str, interface_version str, attempt_id str, entries_json str, on_conflict str, operation_id str) str {
+    return db.fp_import_notes(cred, interface_version, attempt_id, entries_json, on_conflict, operation_id)
+}
+
+/// NOTES-008 扩展：凭据门控软删除（state → trashed；revision 前置）。
+#[api(method = "POST", path = "/api/fp/v1/delete")]
+pub fn fp_delete(cred str, interface_version str, attempt_id str, note_id str, expected_revision int, operation_id str) str {
+    return db.fp_delete(cred, interface_version, attempt_id, note_id, expected_revision, operation_id)
+}
+
+/// NOTES-008 扩展：凭据门控恢复（state → active；revision 前置）。
+#[api(method = "POST", path = "/api/fp/v1/restore")]
+pub fn fp_restore(cred str, interface_version str, attempt_id str, note_id str, expected_revision int, operation_id str) str {
+    return db.fp_restore(cred, interface_version, attempt_id, note_id, expected_revision, operation_id)
+}
+
 /// 回执查询：committed（原收据）| not_observed
 #[api(method = "POST", path = "/api/fp/v1/receipt")]
 pub fn fp_receipt(cred str, interface_version str, operation_id str) str {
