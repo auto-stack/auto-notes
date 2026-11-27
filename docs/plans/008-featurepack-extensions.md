@@ -1,6 +1,6 @@
 ---
 plan_id: NOTES-008
-status: execution_done
+status: executing
 feature_name: FeaturePack 扩展——跨书检索、保留 note_id 回导、标签、预览、凭据删除
 author: [Codex]
 created_at: 2026-11-27
@@ -220,21 +220,21 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 - [x] T-00 冻结基线与三项有界决策（note_id 命名空间、检索实现、预览白名单）
   - 依赖：无。affected：`repository.at`（门控/计数器）、`fp_editor.at`、两宿主钉住表。
   - 关闭：决策摘要 + 现状/限制表进 §4/§5；任一未决机制不得先实现持久化。
-- [x] T-01 标签与授权扩展（capture/update 的 tags；operations 追加四名）
+- [ ] T-01 标签与授权扩展（capture/update 的 tags；operations 追加四名）
   - 依赖：T-00。关闭：X-06/X-14 草案级验证；旧五操作零回归。
-- [x] T-02 跨书检索端点与范围/分页语义
+- [ ] T-02 跨书检索端点与范围/分页语义
   - 依赖：T-00/T-01。关闭：X-02～X-05。
-- [x] T-03 保留 note_id 的导入端点（逐条回执/幂等/冲突/伪造拒绝）
+- [ ] T-03 保留 note_id 的导入端点（逐条回执/幂等/冲突/伪造拒绝）
   - 依赖：T-01。关闭：X-07～X-11。
 - [x] T-04 凭据门控删除与恢复
   - 依赖：T-01。关闭：X-12/X-13。
-- [x] T-05 编辑器预览模式（组件 v2 + 两宿主哈希钉住）
+- [ ] T-05 编辑器预览模式（组件 v2 + 两宿主哈希钉住）
   - 依赖：T-00。关闭：X-15 + `verify_featurepack_editor.py` 两 profile 回归。
   - 现状（2026-11-27 晚）：实现完成（组件 v2 + `fp_preview_text/inline/unlink`），X-15 绿、
     SFC 生成面已核；编辑器电池 **vue 29/0/0 exit 0**；**vm profile 未过**（create 链
     M-5b0/M-5a 两条 FAIL + 整跑超时——当次机器上有他会话 7 个 cargo/rustc 并发，疑似
     原生窗口丢事件；待机器空闲复跑定性），故仍未勾选。
-- [x] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿
+- [ ] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿
   - 依赖：T-02～T-05。关闭：X-01～X-16 + 既有两电池 exit 0；耗时表入账。
   - 现状（2026-11-27 晚）：扩展电池 16/16、服务电池 67/0/0、编辑器电池 vue 29/0/0；
     **编辑器电池 vm profile 未过**（见 T-05 现状），未勾选。
@@ -316,6 +316,8 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 - **非阻断观察**: 同 `operation_id` 异载荷（import/tags/delete↔restore 共用 op 名）均 `request_conflict` 且零写（P2）；`n-0`、`N-7`、`.`、`-` 被当作外部键接受（符合「非 n- 形态」规则字面）；缺 `principal` 的政策条目可读不可写；缺 `operations` 条目被拒；201 条 entries 被拒；缺 `attempt_id`/`on_conflict` 走 HTTP 422（框架层）。
 
 **pending_closeout_gates**: 修复后在新冻结基线上重跑受影响门——扩展电池（带显式 exe）+ 新增反例用例、服务电池、编辑器电池 vue 轨（本会话均未重跑后两者）；vm 轨维持「相对基线零回归」口径（已授权）。| affected task_ids: T-01、T-02、T-03、T-05、T-06（按派单要求未改勾选，交 work 重开）| next: work（按 F-01～F-09 修复并提交；F-08 需计划修订）→ review 复审受影响 AC
+
+2026-11-28 · stage: goal | plan_id: NOTES-008 | plan_revision: r2 | round: 2 | from: review | to: work | status: executing | outcome: needs_fix（独立复审 ccd554d；状态修复 execution_done→executing；受影响 T-01/T-02/T-03/T-05/T-06 重开） | worktree: D:/autostack/.wt/notes-008/auto-notes | commit: a403584 | next: work
 
 ## 10. 待澄清事项
 
