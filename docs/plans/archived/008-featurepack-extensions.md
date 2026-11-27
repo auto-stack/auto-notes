@@ -1,12 +1,12 @@
 ---
 plan_id: NOTES-008
-status: reviewed
+status: archived
 feature_name: FeaturePack 扩展——跨书检索、保留 note_id 回导、标签、预览、凭据删除
 author: [Codex]
 created_at: 2026-11-27
 updated_at: 2026-11-28
 plan_revision: 3
-current_step: 8
+current_step: 9
 total_steps: 9
 base_branch: main
 base_commit: 2b4758337de4cdb0b7909987813f58ce5111789b
@@ -282,7 +282,7 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
     vm 零回归——7f890d0。
 - [x] T-07 交付包与 READER-011 交接（commit/政策样例/端点反例/回放入口）
   - 依赖：T-06。关闭：交接记录写入 011 §9/§10；本仓归档待 AC-08 后由 merge 执行。
-- [ ] T-08 review（独立上下文，AC-08）与 merge（AC-09）——分别由 review/merge 阶段执行，未开始前保持未勾选。
+- [x] T-08 review（独立上下文，AC-08）与 merge（AC-09）——分别由 review/merge 阶段执行，未开始前保持未勾选。
 
 ## 9. 复审记录
 
@@ -479,6 +479,8 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 **acceptance_results**: AC-01～07 pass——扩展电池 25/25 为本轮在新 debug exe 上的实跑；探针证据沿用第 2 轮（代码未变：`fp_ext.at`、`fp_editor.at`、`fp_host.at` 的 blob 自第 2 轮以来相同）；AC-04 的 P-1 真实组件用例与 AC-07 的服务 67/0/0、vue 33/0/0、vm 相对基线零回归为**复用**的实现者证据（第 2 轮已核：运行时间晚于最终源码、vm 状态行与基线逐行相同），本轮未重跑。AC-08 pass。AC-09 归 merge。
 
 **pending_closeout_gates**（merge 所有）: 服务电池、编辑器电池 vue/vm 两轨的统一回归沿用 `plan-artifacts/notes-008/fix/` 的同基线证据，若 merge 前代码再变则须在新冻结基线重跑；Spec 状态由 proposed 转 canonical、`.next-id`、计划归档与 plan-artifacts scope 清理按 merge 规程。| findings: 无阻断项；一条非阻断措辞提示（「删除后重建」）| next: merge（AC-09）。本回执同时把计划 `status` 置为 `reviewed`；工作树副本未改，两份计划自此只差本回执与状态行。
+
+2026-11-28 · stage: merge | plan_id: NOTES-008:r3 | outcome: pass（prepared → landed → canonical_verified → archived；cleaned 见下一条） | reviewed_commit: 8843ca4（代码 7f890d0 / Spec c238d31）；reviewed 之后仅 1 个文档后代 f1e7ac8（Spec 一处措辞 + 计划副本，`src tests` diff 为空），与复审第 3 轮的非阻断提示对应，故以其为交付候选 | delivery_commit: **8a6b623**（main 线性尖端；`git merge --ff-only`，无合并提交） | checkpoints: **prepared**——主检出干净、工作树干净；变基 `plan-008-dev` → main（main 侧为复审/同步产生的 8 个仅计划文件提交）：`git range-diff 349af1d..f1e7ac8 main..8a6b623` 中代码/Spec 提交 6 个逐个 `=`（b2bc109→d8a8c29、984abe4→668ad49、0b6b940→dffc8d4、7f890d0→08bec1b、8277e17→76acfaf、c238d31→07a77cf），11 个仅计划文件的提交内容已在上游（dropped）；`git diff f1e7ac8 8a6b623 -- . ':!docs/plans'` 为空（树内容逐字节一致，计划文件取主检出副本）。范围证据 `plan-artifacts/notes-008/merge-range-diff.txt`。**landed**——auto-notes main 尖端 = 8a6b623，无 merge commit。**canonical_verified**——`docs/specs/notes/featurepack-service-and-editor.md` 在 main@8a6b623：sha256 `d1141138b3591d21c91c8ad55acd6153de24225d1c68173b8a06dabb69149625`（375 行，含 NOTES-008 节）；auto-os 联合合同 `docs/specs/communication/featurepack-v0.md` @ `e1ab981`（45398de→babcc63→e1ab981，只增不改）；组件包版本 0.2.0（`pac.at`/`package.at`）。**archived**——本文件移至 `docs/plans/archived/008-featurepack-extensions.md`，`status: archived`，T-00～T-08 共 9 项，completion_kind: delivered。**合并期门**：代码自 7f890d0 起未变（range-diff `=`），沿用同一代码基线上的证据——扩展电池按 §6 文档命令（不带参数）**25/25 exit 0**（work 轮 `fix/ext-doc-command-final.log` 与复审第 3 轮各跑一次）；服务 67/0/0、编辑器 vue 33/0/0（修复轮 `fix/service-1.log`、`fix/editor-vue-3.log`）；编辑器 vm 11 PASS/7 FAIL 与基线逐行相同（`fix/editor-vm-1.log`；用户裁定零回归即可，7 条基线红另立计划）。新增用例计时均在 ≤10s 内（X-17～X-23 0.05–0.16s；X-24 含探针启动 3.7–3.9s；P-1a～d 合计 105ms）。本合并会话未新增用例、未跑测试（复用上述证据）。**落地观察**：主检出里的生产态产物（release 服务、前端 bundle）未随合并重建——不在本次授权的交付范围内，属部署观察。
 
 ## 10. 待澄清事项
 
