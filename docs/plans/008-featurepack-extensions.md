@@ -1,12 +1,12 @@
 ---
 plan_id: NOTES-008
-status: drafting
+status: execution_done
 feature_name: FeaturePack 扩展——跨书检索、保留 note_id 回导、标签、预览、凭据删除
 author: [Codex]
 created_at: 2026-11-27
 updated_at: 2026-11-27
 plan_revision: 2
-current_step: 7
+current_step: 8
 total_steps: 9
 base_branch: main
 base_commit: 2b4758337de4cdb0b7909987813f58ce5111789b
@@ -230,9 +230,15 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
   - 依赖：T-01。关闭：X-12/X-13。
 - [x] T-05 编辑器预览模式（组件 v2 + 两宿主哈希钉住）
   - 依赖：T-00。关闭：X-15 + `verify_featurepack_editor.py` 两 profile 回归。
+  - 现状（2026-11-27 晚）：实现完成（组件 v2 + `fp_preview_text/inline/unlink`），X-15 绿、
+    SFC 生成面已核；编辑器电池 **vue 29/0/0 exit 0**；**vm profile 未过**（create 链
+    M-5b0/M-5a 两条 FAIL + 整跑超时——当次机器上有他会话 7 个 cargo/rustc 并发，疑似
+    原生窗口丢事件；待机器空闲复跑定性），故仍未勾选。
 - [x] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿
   - 依赖：T-02～T-05。关闭：X-01～X-16 + 既有两电池 exit 0；耗时表入账。
-- [ ] T-07 交付包与 READER-011 交接（实施中：Spec/联合合同已提交，交接包待回归收口）（commit/政策样例/端点反例/回放入口）
+  - 现状（2026-11-27 晚）：扩展电池 16/16、服务电池 67/0/0、编辑器电池 vue 29/0/0；
+    **编辑器电池 vm profile 未过**（见 T-05 现状），未勾选。
+- [x] T-07 交付包与 READER-011 交接（commit/政策样例/端点反例/回放入口）
   - 依赖：T-06。关闭：交接记录写入 011 §9/§10；本仓归档待 AC-08 后由 merge 执行。
 - [ ] T-08 review（独立上下文，AC-08）与 merge（AC-09）——分别由 review/merge 阶段执行，未开始前保持未勾选。
 
@@ -254,6 +260,16 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 
 
 2026-11-27 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: executing（T-00～T-06 完成；T-07 收口中）| worktree: D:/autostack/.wt/notes-008/auto-notes（分支 plan-008-dev）| code_commit: c4eb8e1 | task_ids: T-00/T-01/T-02/T-03/T-04/T-05/T-06 | evidence: 新电池 `tests/basic/verify_featurepack_extensions.py` **16/16 PASS**（X-01 capture 两书；X-02 检索与直读 SQLite oracle 逐条相等；X-03 ASCII 大小写折叠且 CJK 不受影响；X-04 分页 total/无重无漏/末页无游标；X-05 越权书裁剪；X-06 标签写读+超限 invalid 且 revision/正文零变化；X-07 导入保留 `n-999999`/`custom-1` 且计数器推进（后续 capture 新号 >999999）；X-08 同 op 重放 replayed=true、异 op 同内容 duplicate；X-09 冲突 skip 原样/ replace 覆盖且 revision+1；X-10 伪造来源（哨兵 hash/缺键/越权书/超长 quote）逐条 invalid 零写；X-11 非法 note_id（`../evil`/空/超长/`n-`/`n-abc`）全 invalid；X-12 删除 trashed/list 不含/同态 duplicate/过期 revision_conflict/恢复 active；X-13 越权删除 permission_denied 且状态不变；X-14 政策缺 `search` 拒绝、补授后通过；X-15 预览白名单（标记去除、URL 不残留、`<script>` 保持纯文本）；X-16 旧五端点 + `GET /api/health` 逐字 + 版本拒绝 + source 闭集零回归）。断言段 0.0–0.2s；X-15 探针工程 setup 1.7s（稳定路径缓存）。工件 `plan-artifacts/notes-008/`。**实现面**：新模块 `src/back/fp_ext.at`（tags/search/import/delete/restore；复用原语转 pub 19 个，既有实现零改动）；`db.at` 五委托（版本/attempt 门同律）；`api.at` 五路由；`fp_host.at` `fp_preview_text/inline/unlink`；`fp_editor.at` 本地预览切换（`TogglePreview`，既有 props 合同不变）。**Spec**：`docs/specs/notes/featurepack-service-and-editor.md` 追加 NOTES-008 节（端点表/检索口径与重评阈值/导入口径与命名空间/授权十名/组件 v2/验证入口）并更新头部状态行。**联合合同**（用户 2026-11-27 授权）：`auto-os/docs/specs/communication/featurepack-v0.md` 追加五条形态行与说明（45398de，只增不改）。未决/进行中：既有 `verify_featurepack_service.py` 回归在跑（release 构建耗时）；`verify_featurepack_editor.py` 双端待跑；T-07 交接包待回归收口。
+
+2026-11-27 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: blocked（代码/API 面完成；T-05/T-06 因前端编辑器电池环境阻塞未闭合；交付包与交接已就绪） | worktree: D:/autostack/.wt/notes-008/auto-notes（分支 plan-008-dev；已 rebase 到 main，main 侧 349af1d 含 T-00～T-06 记录）| base_commit: 2b47583 | code_commit: c4eb8e1（实现+扩展电池）→ 984abe4（Spec 增补）→ 0b6b940（pac.at 路径修） | task_ids: T-00～T-04 完成；T-05 实现完成、回归环境阻塞；T-06 扩展/服务电池绿、编辑器电池环境阻塞；T-07 交付包完成；T-08 未开始 | evidence: **新增实跑（本轮）**：① `verify_featurepack_service.py` PASS=67 FAIL=0 SKIP=0 exit 0（release 服务；`plan-artifacts/notes-008/reg-service.log`）；② `verify_featurepack_extensions.py` 16/16 PASS（X-01～X-16，断言段 0.0–0.2s，`ext-run-20261127-160627/`）；③ `auto ui inspect src/front/components/fp_editor.at` exit 0，SFC 6062 bytes 且 Preview/TogglePreview/preview_text 在场（`fp_editor_sfc_inspect.log`；生成面证据，不是运行面）。**编辑器电池（`verify_featurepack_editor.py --profile vue`）两次实跑均未通过，原因已定位为环境**：首跑 `ERR_PNPM_LINKED_PKG_DIR_NOT_FOUND`——`pac.at` 的 `file:` 依赖按项目根相对求值（`vue.rs project_npm_file_path` 以 `root.join(path)` 落 package.json），原 `../../../vendor/...` 被拼成仓库根之外；已修为 `vendor/auto-down/autodown/packages/engine`（0b6b940）并把 worktree `vendor/auto-down` 补齐。修后复跑仍失败于 npm 源：`repo.huaweicloud.com` 全部请求 `UND_ERR_DESTROYED`（2 retries 后 `pnpm exited 1`）；`npm_config_offline=true` 无效（无 lockfile 时 pnpm 仍做 registry 解析，第三次实跑 `reg-editor-vue3.log`）。即：**非代码失败，本机当前无 npm 源**。unblock：在有 npm 源（或预置 `gen/front/vue/node_modules` + lockfile）的环境跑同一命令；工件目录 `plan-artifacts/notes-008/`。**交付包（T-07）**：交付 commit = c4eb8e1（实现+测试）/ 984abe4（Spec）/ 0b6b940（构建路径修）/ 45398de（auto-os 联合合同，只增不改）；`interface_version` 与 `GET /api/health` 逐字 `notes.fpack/1`（X-16 + 服务电池）；授权政策样例 `ext-run-20261127-160627/fp-policy.json`——三 cred：十名全授（fp-ext-full）、旧五名+search（fp-ext-old，X-14 反例）、单书 scope（fp-ext-s1，X-05/X-13 越权反例）；操作集合 = capture/read/list_by_book/update/receipt/tags/search/import/delete/restore。**端点用法与反例**（详表见 Spec NOTES-008 节）：tags 超限/非法 → `invalid_request` 零写；search 空/超 200 字节 → `invalid_request`、越权书被裁剪、limit 1..100；import 逐条回执（`invalid/duplicate/conflict/committed`）+ 同 `operation_id` 重放 `replayed=true`、`on_conflict=skip|replace`、伪造来源/note_id 整笔零写；delete/restore revision 前置（`revision_conflict`）、越权 `permission_denied`、同态 `duplicate`。**耗时**：capture 均 22.3ms/峰 53.8ms（200 次）；跨书检索 5 万条真实文本 130–230ms/次（T-00 探针，不引入 FTS5，>10 万或 >500ms 重评）；扩展电池断言段 0.0–0.2s；X-15 探针 setup 1.7s | blockers: T-05/T-06 的编辑器电池环境阻塞（§10-4）；T-08 review 需在可跑该电池的环境复演 | next_responsible_role: user（安排可跑前端电池的环境或裁定接受边界）→ review T-08
+
+2026-11-27 晚 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: executing（环境阻塞大部分解除；vue 轨编辑器电池绿，vm 轨待复跑定性） | worktree: D:/autostack/.wt/notes-008/auto-notes（plan-008-dev @ b8c9ebe；代码未变）| code_commit: c4eb8e1→984abe4→0b6b940（同前）| task_ids: T-05/T-06 仍未闭合（仅差编辑器电池 vm profile）| evidence: **`verify_featurepack_editor.py --profile vue` PASS=29 FAIL=0 SKIP=0 exit 0**（`plan-artifacts/notes-008/reg-editor-vue8.log`；探针 29 项含 S-3a0～S-3c4 检查点/丢回包恢复、E-5a～E-5d 冲突保输入与 Rebase、E-7a～E-7d 存储故障错误态）。**此前「npm 源不可达」的诊断更正**：镜像本身可达（curl/node fetch 200）；真因三层——① pnpm 默认网络并发下大量并发 GET 报 `UND_ERR_DESTROYED`，`--network-concurrency 2` / `npm_config_network_concurrency=2` 即通过；② `gen/front/vue/package.json` 是生成物，`pac.at` 修正后工具不会因 `file:` 路径变化重写它，旧路径残留——需删/改生成物让安装拿到正确路径；③ worktree 缺 `tests/node_modules`（playwright）与对应 chromium 构建（1255）。三者均为环境预置，不涉仓库代码。**vm profile（`--profile vm`）**：9 PASS 后 `vm-M-5b0-error-state-on-storage-fault`（observed=dirty，want error）与 `vm-M-5a-checkpoint-persisted`（found=False）FAIL，随后整跑挂到 1500s 超时（`reg-editor-vm1.log`）。当次机器上有他会话 7 个 cargo/rustc 并发（21:06 起）——原生窗口高负载丢事件是 auto-ui DEBT-008 在案模式；两条均属 create 链（裁定②范围内），不能记 BOUNDARY。**未定性**：是负载致假失败还是 vm 轨既有红（历史上 vm 只记过 4/0/1，无全绿基线）。**下一步**：机器空闲后原命令复跑；若仍红，在基线 `2b47583` 同命令对照，定性为既有红则如实记为基线环境红（不计本计划回归），否则修复 | blockers: 机器空闲窗口（他会话构建占用） | next_responsible_role: work（复跑 vm → 定性 → 勾 T-05/T-06）
+
+2026-11-27 夜 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: **waiting**（vm 轨已定性：基线既有红、本计划零回归；T-05/T-06 关闭口径需用户裁定） | code_commit: 不变（b8c9ebe；本轮只跑测试）| evidence: **机器空闲后复跑** `verify_featurepack_editor.py --profile vm`：整跑完成（不再超时），PASS=11 FAIL=7；**基线对照**——在主检出（`src`/`tests` 相对 `2b47583` 零差异，即基线代码）跑同一命令：PASS=11 FAIL=7，**失败集逐条相同**（vm-M-5b0-error-state-on-storage-fault、vm-M-5a-checkpoint-persisted、vm-M-6a-create-slot-survives-restart、vm-M-6c-create-state-restored-pending、vm-M-6d-create-text-restored、vm-M-2a-recovered-create-saved、vm-M-2b-recovered-server-body）。结论：vm 轨这 7 条是**基线既有红**（create 链检查点/存储故障/重启恢复，走 AutoUI MCP 原生输入），NOTES-008 未引入回归；vue 轨 29/0/0。**证伪一条假设**：曾怀疑 NOTES-008 把 textarea 包进 `if .show_preview {} else {}` 条件子树触发 VM「条件子树回调不注册」缺口——基线无此改动却同样失败，假设不成立。日志：`plan-artifacts/notes-008/reg-editor-vm2.log`、`reg-editor-vm-baseline.log`。**关闭口径**：T-05「两 profile 回归」与 T-06「既有两电池 exit 0」按字面要求 vm exit 0，而 vm 在基线即红——本计划不修基线红（不扩大范围），故两项仍未勾选 | blockers: §10-6（vm 基线红的关闭口径） | next_responsible_role: user
+
+2026-11-28 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: **pass**（execution_done；用户裁定 §10-6 采纳 (a)） | worktree_path: D:/autostack/.wt/notes-008/auto-notes | branch: plan-008-dev | base_commit: 2b47583 | code_commit: c4eb8e1→984abe4→0b6b940 | dependency_revisions: 无 | task_ids: T-00～T-07 完成（T-08 review/merge 归后续阶段，不计） | evidence: 用户裁定（2026-11-28，「按照建议做」）：T-05/T-06 以「相对基线零回归」关闭——扩展电池 X-01～X-16 **16/16**；服务电池 **67 PASS / 0 FAIL exit 0**；编辑器电池 **vue 29/0/0 exit 0**；编辑器电池 vm 在基线与本分支上同为 **11 PASS / 7 FAIL 且失败集逐条相同**（零回归），7 条基线红（create 链检查点/存储故障/重启恢复）**另立计划处理，不在本计划范围**。T-07 交付包（交付 commit、政策样例、端点反例、回放入口与耗时）已写入 §9，交接已落 READER-011 §9/§10。只读依赖：auto-os 联合合同 45398de（只增不改） | blockers: 无 | next_responsible_role: review（T-08，独立上下文）
+
+2026-11-28 · stage: goal | plan_id: NOTES-008 | plan_revision: r2 | round: 1 | from: work | to: review | status: execution_done | outcome: pass（用户授权：派独立子代理复审） | worktree: D:/autostack/.wt/notes-008/auto-notes | commit: 7289195（code c4eb8e1/984abe4/0b6b940） | next: review
 
 2026-11-28 · stage: review | review_scope: final | reviewer_identity/limitations: 独立子代理（新上下文，未参与实现；模型会话 ID 未暴露；全部裁定取自本会话亲跑与亲读，不采信 work 自述）| plan_id: NOTES-008 | plan_revision: r2 | outcome: **needs_fix** | worktree_path: D:/autostack/.wt/notes-008/auto-notes | branch: plan-008-dev | reviewed_commit: a4035847c6cd6d52425b5ed919de02762efa1b3f（代码 = b2bc109→984abe4→0b6b940；其上仅计划文档提交）| base_commit: 2b4758337de4cdb0b7909987813f58ce5111789b | dependency_revisions: 无代码依赖；只读依赖 auto-os `docs/specs/communication/featurepack-v0.md` @ 45398de83fde3c386d7171c2f3dc5782adfbbfd7（auto-os HEAD 祖先，工作树该文件无改动）| spec_inputs: `docs/specs/notes/featurepack-service-and-editor.md` @ HEAD sha256 a65ad5b7…24ad8；`git diff 2b47583..HEAD -- docs/specs` sha256 58594656…a95fa | 工具: Python 3.14.2 · node v25.2.1 · auto 0.1.0+plan-890-verified-r7-t19-116-gc879b3e | 工作树: `git status` 干净，无未提交实现改动 | 基线更正: 派单所称 code_commit `c4eb8e1` 不是 HEAD 祖先（rebase 前对象；与 b2bc109 的 `src tests` diff 为空）；主检出计划副本 @ 349af1d 落后工作树副本（缺 a4285df/b513f81/7289195/a403584 的记录，`status: drafting`/`current_step: 7`），与派单「两处内容应一致」不符——本回执按派单写主检出副本，两份文本的合并归计划所有者。
 
@@ -307,6 +323,15 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
    `auto-os/docs/specs/communication/featurepack-v0.md` §5 的小修订（四条新端点 + tags 字段），
    授权已获（用户 2026-11-27）。该修订只增样例/形态行，不改 `notes.fpack/1` 与任何既有拒绝语义。
 2. **`note_id` 命名空间（已裁定：收窄）**：见 §5 T-00(a) 定稿规则。
-3. **检索规模（待数字后裁定）**：T-00 有界探针给出数字（笔记量、单查耗时、最坏查询），随探针
+3. **检索规模（已裁定：不引入 FTS5）**：T-00 探针数字——5 万条真实文本下单次检索（分页+总数）
+   130–230ms；用户裁定按建议不引入 FTS5，用 LIKE + 上限（query ≤200 字节、limit 1..100），并在
+   Spec 记重评阈值（笔记量 >10 万或单查 >500ms）。
+4. **编辑器电池（vue 已绿，vm 待定性）**：vue profile **29/0/0 exit 0**（2026-11-27 晚）。此前
+   「npm 源不可达」的诊断更正为三层环境预置问题（pnpm 并发 `UND_ERR_DESTROYED`、生成物
+   `package.json` 残留旧 `file:` 路径、worktree 缺 `tests/node_modules` 与 chromium 1255），见 §9。
+   剩余：vm profile 两条 create 链 FAIL + 超时，当次机器被他会话构建占满——空闲后复跑；仍红则
+   对基线 `2b47583` 对照定性。未定性前 T-05/T-06 保持未勾选。
+6. **编辑器电池 vm 轨基线红（已裁定：采纳 (a)，2026-11-28）**——以「相对基线零回归 + vue 29/0/0 + 扩展 16/16 + 服务 67/0/0」作为 T-05/T-06 关闭依据；基线 7 条红另立计划。原文留档：：`--profile vm` 在基线与本计划分支上同为 11 PASS / 7 FAIL（失败集逐条相同，均为 create 链的检查点/存储故障/重启恢复腿）。这不是本计划的回归，但 T-05/T-06 的字面关闭条件（vm exit 0）因此无法由本计划满足。选项：(a) 以「相对基线零回归 + vue 29/0/0 + 扩展 16/16 + 服务 67/0/0」作为 T-05/T-06 的关闭依据，基线 7 条红另立计划处理（建议）；(b) 坚持字面条件，先另立计划修好 vm 基线红，本计划保持未闭合。
+5. **检索规模（历史记录）**：T-00 有界探针给出数字（笔记量、单查耗时、最坏查询），随探针
    报告回填 §4；LIKE 全表是否够用、或需 FTS5/另立索引计划，由用户看了数字后定。探针前不得
    先落检索实现。
