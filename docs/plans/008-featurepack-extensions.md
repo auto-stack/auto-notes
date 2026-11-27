@@ -413,6 +413,52 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 
 **复用的证据（本会话未重跑）**: vm 基线日志 `reg-editor-vm-baseline.log`（只做 diff 对照）；auto-os 联合合同 45398de（只读）。**未跑**: 统一全局回归（归最终 review/merge）；并发锤/存储追踪入口（本轮未改 NOTES-007 并发模型，F-10 的缺口已如实记）。
 
+2026-11-28 · stage: review | review_scope: final（第 2 轮，修复后复审）| reviewer_identity/limitations: 独立子代理（与第 1 轮同一复审上下文，未参与实现；模型会话 ID 未暴露）| plan_id: NOTES-008 | plan_revision: r3 | outcome: **needs_fix**（仅余文档一致性与一项准备步骤；代码面 F-01～F-11 全部关闭）| worktree_path: D:/autostack/.wt/notes-008/auto-notes | branch: plan-008-dev | reviewed_commit: bdcb9fa1bb414f0f89e345b5787558b3e6bd96cd（派单所称 `fdcb9fa` 不存在；代码与用例 `7f890d0` → Spec `8277e17` → 计划副本同步）| base_commit: 2b4758337de4cdb0b7909987813f58ce5111789b | dependency_revisions: 无代码依赖；只读依赖 auto-os `docs/specs/communication/featurepack-v0.md` @ 45398de（其后无提交触及该文件）| spec_inputs: `docs/specs/notes/featurepack-service-and-editor.md` @ HEAD sha256 7d9968f4…031；`git diff a403584..HEAD -- docs/specs` sha256 22278eb4…bf3；计划两副本 `cmp` 相同（主检出 HEAD b32efcd）；工作树 `git status` 干净 | 工具: Python 3.14.2 · auto 0.1.0+plan-890-…-gc879b3e
+
+**r3 修订核对**: §7 验收标准表 AC-01～09 与 r2 逐字节相同（`diff` 为空）；§1 目标仅第 3 条改写（「捕获与更新可携带标签」→「标签可写可读…经独立 `/tags` 端点」），与修订头声明一致；§5/§6/SD 表的改动均为把已交付实现形态写成定稿并补修复后边界语义，未新增能力、未扩仓库范围（`touched_goals` 仍空，auto-os 仍只读依赖）。Spec「内容 SHA 表」四个文件 sha256[:16] 与 HEAD 工作树实测逐一相符（fp_editor `4876683f6355871b`、fp_host `912ecdd0cd34a56c`、pac `2d3a5370ba7878dd`、package `c577b71b0249fba6`）；`pac.at`/`package.at` 版本均 `0.2.0`。
+
+**机器占用**: 他会话全程在跑 `cargo test -p auto-ui-runtime --features ace-bridge …`（plan105/plan114/plan1135/widgets::tests，后段另有 `.wt/lang-1142` 的 `cargo test -p auto-lang-core`、`cargo nextest run -p ace-core --test conformance`）；两轮有界等待（321s、555s）内未出现 ≥40s 空闲窗（`review/round2/wait.log`、`wait2.log`）。本轮**未启动任何 cargo 构建**。
+
+**本会话实跑**（工件 `D:/autostack/plan-artifacts/notes-008/review/round2/`）:
+
+| 命令 / 范围 | 结果 | 总墙钟 |
+|---|---|---|
+| `python tests/basic/verify_featurepack_extensions.py`（§6 文档命令，工作树内，不带 `--service-exe`）| **exit 3** `PREP_FAILED: PREP_STALE: …debug/auto-notes-55296b86-back.exe is older than the generated Rust; rebuild` | 0s |
+| 同命令 + `--service-exe <工作树 debug exe>`（01:10 构建，sha256 adbf892d…20d）| PASS=25 FAIL=0 exit 0 | 6s |
+| `review/probe.py`（第 1 轮反例 P1–P9，仅改端口，原样重放）| exit 0，`probe-r1-replay.log` | 数秒 |
+| `round2/probe2.py`（新反例 A1–A5 / B / C / D）| exit 0，`probe2.log` | 数秒 |
+| `round2/preview_probe3.py 17895`（HEAD 的三个预览函数重新抽取，20 例）| exit 0，`preview3.out` | 启动 0.6s，单例 ≤1.6s |
+
+被测二进制绑定的依据：debug exe 01:10:12 晚于生成 `fp_ext.rs` 01:04:40；`fp_ext.at` mtime 01:03:05，其后无改动（HEAD 相对 a403584 的后端改动只在 `fp_ext.at`；`api.at`/`db.at` 未变）。PREP_STALE 的触发是 01:59:58 `main.rs` 被重新生成（晚于 debug exe），属测试自身的「陈旧即具名失败」设计——**按文档命令原样运行在交付态工作树里不通过，需先重建 debug exe**（见 G-03）。
+
+**新增用例耗时**（本会话实测）: X-17 0.08s · X-18 0.15s · X-19 0.11s · X-20 0.05s · X-21 0.06s · X-22 0.16s · X-23 0.13s · X-24 ≤3.7s（X-15/X-24 共用探针启动 3.7s + 断言 0.00s）；X-01～X-16 为 0.00–0.10s。P-1a～d（编辑器电池）：复用实现者 `fix/editor-vue-3.log` 的 `TIME P-1 105ms`（四项合计）。全部 ≤10s。测试内不构建：扩展电池只执行既有 exe，X-15/X-24 走 `auto service --server vm`（VM，无 cargo）。
+
+**未跑（如实）**: `verify_featurepack_service.py`（自管生命周期走 cargo release）、`verify_featurepack_editor.py --profile vue`（pnpm + 构建，约 10 分钟）、`--profile vm`（约 26 分钟）——机器全程被他会话占用，按纪律不启动。**复用的证据**（实现者运行，非本会话；时间均晚于最终源码 mtime 01:15:34，且工作树干净，绑定到与 HEAD 相同的源内容）: 服务 67/0/0 exit 0（`fix/service-1.log` 01:58–02:05，release exe 02:00:49 构建）；vue 33/0/0 exit 0（`fix/editor-vue-3.log` 01:21–01:31）；vm 11 PASS / 7 FAIL（`fix/editor-vm-1.log` 01:31–01:57），其 PASS/FAIL/BOUNDARY 行与 `reg-editor-vm-baseline.log` **逐行相同**（`cmp` 通过；两日志仅 start/end 两行不同）——「相对基线零回归」断言属实。修复前红：`fix/ext-red-before-fix-3.log` 12 FAIL（旧 exe），新用例确有判别力。
+
+**第 1 轮 findings 关闭裁定**（反例重放结果）:
+- F-01 **关闭**: 仅授权 B 的凭据对 A 的笔记 skip/replace 均回 `permission_denied`，零写、无 revision；前导零形态 `n-0001`、已回收站笔记同样被拒。
+- F-02 **关闭**: `tags_json` = `"abc"`/`5`/`{}`/`not json`/`null` → `invalid_request`，revision 不变；导入条目同形 → 逐条 `invalid`。
+- F-03 **关闭**: 33–99 字节 CJK 标签被拒、30 字节通过；query 201 字节被拒、200 通过；note_id 64/65。补充核实：正文 16384 个 CJK（49152 字节）与 16384 个 emoji 均被拒，「正文上限 16KiB」按字节成立。
+- F-04 **关闭**: `n-000500003` 规范化为 `n-500003` → `conflict`；同批 `n-600001`+`n-000600001` → committed+duplicate，不再整笔 `storage_unwritable`；数值 >18 位 → 逐条 `invalid`；外部键占槽后同批 `n-<槽>` → 逐条 `invalid`，其余条目照常提交，后续 capture 取号正确。
+- F-05 **关闭**: query `%`/`_`/`!`/`!!`/`!%`/`a!b`/`\`/`%_`/`[br]`/`a](b)`/`Äbc` 共 20 例与独立 `instr` oracle 全部一致；limit -1/101/1000、cursor -1、非数组或非字符串元素 `book_ids_json` 均 `invalid_request`，limit 0 = 缺省 20。
+- F-06 **关闭**（证据复用）: vue 轨 P-1a～d 为真实组件点击 Preview 后 DOM 读回，33/0/0。
+- F-07 **关闭**: 单行 5000 个 `[`、4095/4097/5000 个链接、16384 字符满正文、多行各 70 链接、引用行 65 链接——尾部全部保留；超过 4096 记号后剩余原文整段接回（与 Spec 声明一致）。
+- F-08 **关闭**: r3 已把标签端点/第十名、组件本地开关、包版本 0.2.0、search 条目整段 `body`、`revision?` 被忽略等写成定稿。
+- F-09 **关闭（带 G-03 准备步骤）**: 不再按 mtime 选别处 exe、不再回退 `auto service`、工件落临时目录；缺失/陈旧给具名 exit 3。
+- F-10 **关闭（代码检查）**: `fe_state_change` 的 state/revision/scope 读取已移入 `BEGIN IMMEDIATE` 之后；同态先于 revision 比较已写入 Spec。无并发时序用例——在合同内可接受（属新增用例，非 AC 要求）。
+- F-11 **关闭**: X-06 增超长单标签与非数组；X-12 断言 `get` 返回 trashed 且 revision 同步。
+
+**acceptance_results**: AC-01 pass（X-02～05、X-22、X-23 + probe C）· AC-02 pass（X-07～11、X-17、X-20、X-21 + probe A）· AC-03 pass（X-06、X-18、X-19 + probe B）· AC-04 pass（X-15/X-24 本会话 + P-1 复用证据）· AC-05 pass（X-12/X-13 + 第 1 轮 P6/P8 重放）· AC-06 pass（X-14 + P8 重放：五新端点 × 旧五名/未知/空凭据/错版本）· AC-07 pass（X-16 本会话；服务/vue/vm 为复用证据）· AC-08 不授予（见下）· AC-09 归 merge。
+
+**findings**:
+- **G-01（中，须修，文档；AC-08 / T-07）auto-os 联合合同与 r3 实现冲突。** 发现: `D:/autostack/auto-os/docs/specs/communication/featurepack-v0.md` 第 158 行仍写 import「逐条 `receipts[]（committed|duplicate|conflict|invalid）`；…越权在业务前拒绝」，而 r3 实现（X-17、probe A2）是 `ok:true` 且逐条回 `permission_denied`；第 157 行 search 条目字段缺 `state`。不变量: 联合合同须描述当前行为（计划 r2 ① 已授权随本计划交付更新该文件）。受影响路径: Reader（READER-011）按合同解析导入回执时遇到未声明的 `permission_denied` 状态。建议: 在 auto-os 同步该两行（只增/改形态行，不改 `notes.fpack/1` 与既有拒绝语义），并补一次内容核对。
+- **G-02（低，合同澄清，建议随 G-01 一并定稿）**: (a) `replace` 不改 `book_id`——全权凭据用 `book:B` 的来源覆盖 `book:A` 的笔记后，`get` 返回 `book_id=book:A` 而 `source.book_id=book:B`（probe A1；授权门按行的 `book_id` 判定，无越权）；Spec 未说明此形态。(b) 导入回执对越权既有行回 `permission_denied`、对不存在 ID 回 `committed`，两者可区分，即「`permission_denied` 不泄露该笔记的任何事实」的表述偏强（可探测越权笔记 ID 是否存在）。
+- **G-03（低，准备步骤，merge 前须做）**: 交付态工作树里 §6 文档命令返回 `PREP_STALE`（exit 3）——debug exe（01:10）早于重新生成的 `main.rs`（01:59）。需 `cd rust-workspace && cargo build -p auto-notes-55296b86-back` 后按文档命令重跑扩展电池并留日志。本轮的 25/25 是用显式 `--service-exe` 得到的。另: 绑定检查是「函数名在场 + 时间戳」，`.at` 改了而未重新生成时不一定能发现——在合同内可接受，列为改进项。
+- **非阻断观察**: 单行超 4096 个记号后剩余原文保留但 Markdown 记号不再去除（已在 Spec 声明）；16KB 全为链接/`[` 的病态正文在 VM 探针里 0.6–1.6s；CRLF 正文预览出现 `\r\r\n`（空行加倍，纯显示）；空白字符串标签与重复标签被接受（Spec「非空」字面内）；来源 7 键字段上限按字符数——NOTES-006 Spec 未写单位，NOTES-008 节已明示按字符，**合同内可接受**；导入条目缺 `tags_json` 回 `invalid`、`limit` 缺省 20 均已写入 Spec，**合同内可接受**；Spec 内 NOTES-006 的旧组件 SHA 表（0.1.0）与 r3 新表并存，建议把旧表标为历史。
+- **流程记录**: 派单 HEAD 写 `fdcb9fa`，实际为 `bdcb9fa`。
+
+**pending_closeout_gates**: G-01 文档同步后做内容核对（无需重跑产品测试）；G-03 重建 debug exe 后按文档命令重跑扩展电池；服务/vue/vm 三电池本轮为复用证据，修复提交若只动 auto-os 文档则无需重跑，否则在新冻结基线上重跑受影响者。| affected task_ids: T-07（G-01）、T-06（G-03）；T-01～T-05 的代码关闭结论保留 | next: work（同步 auto-os 合同两行、重建 debug exe 并重跑文档命令）→ review 文档级复核
+
 ## 10. 待澄清事项
 
 1. **auto-os 联合合同样例表（已裁定：更新）**：T-07 交付时一并提交
