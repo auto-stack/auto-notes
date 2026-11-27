@@ -14,7 +14,10 @@ accent: "indigo"
 api: "rust"
 # NOTES-004 T-00：当前工具链（auto-ui-tools npm_deps_from_value）的数组形态
 # 按 '@' 裸切分，scoped 名解析失败；改用受支持的对象形态 { file: path }。
-npm_deps: { "@autodown/engine": { file: "../../../vendor/auto-down/autodown/packages/engine" } }
+# NOTES-008 T-06：`file:` 按**项目根相对**路径求值（vue.rs project_npm_file_path
+# 以 root.join(path) 落 package.json），原 `../../../vendor/...` 会被拼成仓库根
+# 之外的路径 → pnpm ENOENT，前端电池整跑失败。改为根相对写法。
+npm_deps: { "@autodown/engine": { file: "vendor/auto-down/autodown/packages/engine" } }
 
 dep stylekit {
     path: "vendor/stylekit"
