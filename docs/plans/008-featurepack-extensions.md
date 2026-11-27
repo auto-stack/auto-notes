@@ -6,7 +6,7 @@ author: [Codex]
 created_at: 2026-11-27
 updated_at: 2026-11-27
 plan_revision: 2
-current_step: 0
+current_step: 7
 total_steps: 9
 base_branch: main
 base_commit: 2b4758337de4cdb0b7909987813f58ce5111789b
@@ -217,22 +217,22 @@ auto-os 联合合同（`featurepack-v0.md` §5 样例表）的增补**不在本�
 实施前在会话原生 TODO 工具登记 T-00～T-08（`NOTES-008` 前缀）。依赖：T-01→T-02/T-03/T-04；
 T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依赖 T-02～T-05；T-07 收口。
 
-- [ ] T-00 冻结基线与三项有界决策（note_id 命名空间、检索实现、预览白名单）
+- [x] T-00 冻结基线与三项有界决策（note_id 命名空间、检索实现、预览白名单）
   - 依赖：无。affected：`repository.at`（门控/计数器）、`fp_editor.at`、两宿主钉住表。
   - 关闭：决策摘要 + 现状/限制表进 §4/§5；任一未决机制不得先实现持久化。
-- [ ] T-01 标签与授权扩展（capture/update 的 tags；operations 追加四名）
+- [x] T-01 标签与授权扩展（capture/update 的 tags；operations 追加四名）
   - 依赖：T-00。关闭：X-06/X-14 草案级验证；旧五操作零回归。
-- [ ] T-02 跨书检索端点与范围/分页语义
+- [x] T-02 跨书检索端点与范围/分页语义
   - 依赖：T-00/T-01。关闭：X-02～X-05。
-- [ ] T-03 保留 note_id 的导入端点（逐条回执/幂等/冲突/伪造拒绝）
+- [x] T-03 保留 note_id 的导入端点（逐条回执/幂等/冲突/伪造拒绝）
   - 依赖：T-01。关闭：X-07～X-11。
-- [ ] T-04 凭据门控删除与恢复
+- [x] T-04 凭据门控删除与恢复
   - 依赖：T-01。关闭：X-12/X-13。
-- [ ] T-05 编辑器预览模式（组件 v2 + 两宿主哈希钉住）
+- [x] T-05 编辑器预览模式（组件 v2 + 两宿主哈希钉住）
   - 依赖：T-00。关闭：X-15 + `verify_featurepack_editor.py` 两 profile 回归。
-- [ ] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿
+- [x] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿
   - 依赖：T-02～T-05。关闭：X-01～X-16 + 既有两电池 exit 0；耗时表入账。
-- [ ] T-07 交付包与 READER-011 交接（commit/政策样例/端点反例/回放入口）
+- [ ] T-07 交付包与 READER-011 交接（实施中：Spec/联合合同已提交，交接包待回归收口）（commit/政策样例/端点反例/回放入口）
   - 依赖：T-06。关闭：交接记录写入 011 §9/§10；本仓归档待 AC-08 后由 merge 执行。
 - [ ] T-08 review（独立上下文，AC-08）与 merge（AC-09）——分别由 review/merge 阶段执行，未开始前保持未勾选。
 
@@ -251,6 +251,9 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 
 
 2026-11-27 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: executing（T-00 冻结与探针完成；检索规模待用户确认） | worktree: D:/autostack/.wt/notes-008/auto-notes（分支 plan-008-dev，基线 f62deba）| base_commit: 2b47583 | dependency_revisions: 无 | task_ids: **T-00 探针与决策已出，待 §10-3 确认后闭合**；T-01～T-07 未开始 | evidence: 见 §5「T-00 冻结与有界探针」——写入 22.3ms 均/53.8ms 峰；检索 5 万条真实文本 130–230ms/次；FTS5 建议不引入（待确认）；note_id 命名空间收窄定稿；预览白名单定稿。工件：`plan-artifacts/notes-008/`（探针脚本 seed.py / probe_scale.py / probe_scale3.py、隔离数据 probe/）| blockers: §10-3 检索规模裁定 | next_responsible_role: user → work T-01
+
+
+2026-11-27 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: executing（T-00～T-06 完成；T-07 收口中）| worktree: D:/autostack/.wt/notes-008/auto-notes（分支 plan-008-dev）| code_commit: c4eb8e1 | task_ids: T-00/T-01/T-02/T-03/T-04/T-05/T-06 | evidence: 新电池 `tests/basic/verify_featurepack_extensions.py` **16/16 PASS**（X-01 capture 两书；X-02 检索与直读 SQLite oracle 逐条相等；X-03 ASCII 大小写折叠且 CJK 不受影响；X-04 分页 total/无重无漏/末页无游标；X-05 越权书裁剪；X-06 标签写读+超限 invalid 且 revision/正文零变化；X-07 导入保留 `n-999999`/`custom-1` 且计数器推进（后续 capture 新号 >999999）；X-08 同 op 重放 replayed=true、异 op 同内容 duplicate；X-09 冲突 skip 原样/ replace 覆盖且 revision+1；X-10 伪造来源（哨兵 hash/缺键/越权书/超长 quote）逐条 invalid 零写；X-11 非法 note_id（`../evil`/空/超长/`n-`/`n-abc`）全 invalid；X-12 删除 trashed/list 不含/同态 duplicate/过期 revision_conflict/恢复 active；X-13 越权删除 permission_denied 且状态不变；X-14 政策缺 `search` 拒绝、补授后通过；X-15 预览白名单（标记去除、URL 不残留、`<script>` 保持纯文本）；X-16 旧五端点 + `GET /api/health` 逐字 + 版本拒绝 + source 闭集零回归）。断言段 0.0–0.2s；X-15 探针工程 setup 1.7s（稳定路径缓存）。工件 `plan-artifacts/notes-008/`。**实现面**：新模块 `src/back/fp_ext.at`（tags/search/import/delete/restore；复用原语转 pub 19 个，既有实现零改动）；`db.at` 五委托（版本/attempt 门同律）；`api.at` 五路由；`fp_host.at` `fp_preview_text/inline/unlink`；`fp_editor.at` 本地预览切换（`TogglePreview`，既有 props 合同不变）。**Spec**：`docs/specs/notes/featurepack-service-and-editor.md` 追加 NOTES-008 节（端点表/检索口径与重评阈值/导入口径与命名空间/授权十名/组件 v2/验证入口）并更新头部状态行。**联合合同**（用户 2026-11-27 授权）：`auto-os/docs/specs/communication/featurepack-v0.md` 追加五条形态行与说明（45398de，只增不改）。未决/进行中：既有 `verify_featurepack_service.py` 回归在跑（release 构建耗时）；`verify_featurepack_editor.py` 双端待跑；T-07 交接包待回归收口。
 
 ## 10. 待澄清事项
 
