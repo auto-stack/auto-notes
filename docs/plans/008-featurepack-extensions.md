@@ -1,11 +1,11 @@
 ---
 plan_id: NOTES-008
-status: executing
+status: execution_done
 feature_name: FeaturePack 扩展——跨书检索、保留 note_id 回导、标签、预览、凭据删除
 author: [Codex]
 created_at: 2026-11-27
-updated_at: 2026-11-27
-plan_revision: 2
+updated_at: 2026-11-28
+plan_revision: 3
 current_step: 8
 total_steps: 9
 base_branch: main
@@ -27,13 +27,22 @@ touched_goals: []
 当前 `drafting` / 0/8。五项均未实现：v0 实测缺跨书查询、标签写、Markdown 预览、保留 note_id 的
 导入、凭据门控删除（证据见 §4）。
 
+> **r3 有界修订（2026-11-28，work 阶段，复审 F-08）**：把已交付实现的**实际形态**如实写进
+> §1/§5/§6/SD 表——标签走独立 `/tags` 端点 + 第十名 `tags`；预览为组件本地 Preview/Edit
+> 开关（包版本 0.2.0，无新 prop/回调）；search 条目返回整段 `body`（无 `snippet`/
+> `truncated`）；导入的 `revision?` 被忽略；另定稿修复后的边界语义（UTF-8 字节上限、
+> `limit`/`book_ids_json` 具名拒绝、LIKE 元字符字面匹配、`note_id` 规范化、导入越权逐条
+> `permission_denied`、单事务 + 逐条隔离）。**目标（§1 五项能力）、验收标准 AC-01～09
+> 文字、仓库范围均不变**；这是对实现细节的修订，旧文字保留在 Git 历史与 §9。
+
 ## 1. 目标
 
 1. **跨书检索**：凭据门控的端点，跨 `book_scopes` 内全部书的标题/正文/标签检索，游标分页、
    真实总数、截断标记；不要求语言学分词（CJK 按连续子串匹配，如实标注）。
 2. **保留 note_id 的回导**：调用方指定 `note_id` 导入，服务端校验来源快照与冲突，逐条回执；
    ID 原样保留，重复导入幂等（同 `operation_id` 重放）。
-3. **标签读写**：捕获与更新可携带标签（沿用既有 `tags_json` 列与既有上限），读投影已返回。
+3. **标签读写**：标签可写可读（沿用既有 `tags_json` 列与既有上限），读投影已返回。
+   （r3 定稿写入形态：经独立 `POST /api/fp/v1/tags` 端点，capture/update 不携带 tags。）
 4. **Markdown 预览**：共享编辑器组件增加预览模式（渲染受限 Markdown 子集，不执行脚本、
    不允许外部资源），组件版本提升并按内容哈希重新钉住两个宿主。
 5. **凭据门控删除与恢复**：软删除（state → trashed）与恢复，带修订前置条件与回执。
@@ -95,31 +104,50 @@ source 闭集（未知键显式拒）。扩展只能「同版本追加端点 + �
    其它形态仅作稳定外部键（不参与计数器）。空/超长/含 `..`、`/`、`\`、空白者 invalid；(b) 检索实现——SQLite `LIKE` 于 `lower(title||body||tags)`（**规模由探针定，用户裁定：先看数字再决定**），
    分页按 `seq` 排序、`total` 用独立计数查询、`truncated` 表示触达扫描上限；(c) 预览渲染子集
    白名单（粗体/斜体/行内代码/代码块/列表/引用/链接仅文本）。未决机制不得先落持久化。
-2. **T-01 标签与授权扩展**。capture/update 追加可选 `tags`（数组，≤10 项、每项 ≤32，沿用
-   `canonical_tags` 同款判定）；缺省 = 不改（update）/ 空数组（capture）。授权 `operations`
-   追加 `search`/`import`/`delete`/`restore`；旧凭据条目缺新操作一律 `permission_denied`，
-   样例政策文件随交付给出。**不新增 source 键、不升版本**。
+2. **T-01 标签与授权扩展（r3 定稿）**。标签经独立端点 `POST /api/fp/v1/tags`
+   `{cred, interface_version, attempt_id, note_id, expected_revision, tags_json, operation_id}`
+   写入（数组文本：≤10 项、每项非空且 ≤32 **UTF-8 字节**）；`expected_revision` 前置、
+   幂等按 operation_id；capture 固定 `[]`、update 只改正文（二者不携带 tags——r2 原文的
+   「capture/update 携带 tags」按实现形态修订，能力不变）。`tags_json` 根节点非 JSON
+   数组或元素非法 → `invalid_request` 零写（复审 F-02/F-03）。授权 `operations` 追加
+   `tags`/`search`/`import`/`delete`/`restore`（五名 → 十名）；旧凭据条目缺新操作一律
+   `permission_denied`，样例政策文件随交付给出。**不新增 source 键、不升版本**。
 3. **T-02 跨书检索端点** `POST /api/fp/v1/search`：`{cred, interface_version, query, book_ids?,
    cursor, limit}`；范围 = 授权 `book_scopes` ∩ `book_ids`（缺省全部授权范围）；大小写折叠
    （`lower` 两侧一致比较）；命中返回 `{note_id, book_id, title, snippet, tags, revision}`；
-   `total` 与 `next_cursor`；查询 ≤200 字节、`limit` 1..100。授权门在查询前。
+   `total` 与 `next_cursor`；查询 ≤200 **UTF-8 字节**（trim 后非空）、`limit` 1..100
+   （0 = 线上缺省 20；<0 或 >100 → `invalid_request`，不钳制）、`cursor` ≥0；
+   `book_ids_json` 须为非空字符串的 JSON 数组（否则 `invalid_request`）；查询词按字面
+   子串匹配（`%`/`_` 非通配，`ESCAPE '!'`）。条目形态（r3 定稿）=
+   `{note_id, revision, title, body, tags, state, seq, book_id}`——返回整段 `body`，
+   不返回 `snippet`/`truncated`（正文上限 16KiB，截断在宿主侧）。授权门在查询前。
 4. **T-03 保留 note_id 导入端点** `POST /api/fp/v1/import`：`{cred, interface_version,
    operation_id, entries:[{note_id, source_json, text, tags, revision?}]}`；逐条：source 闭集校验
    （含真实 `source_hash`）→ 冲突检测（同 `note_id` 存在且内容不同 = `conflict`；全等 = `duplicate`）
    → 写入保留 `note_id` 与 `revision`；返回逐条 `receipts[]`（`status: committed|duplicate|conflict|
-   invalid` + `err_code`）；同一 `operation_id` 重放原回执。逐条提交、部分失败如实反馈；
-   **不静默覆盖**——冲突条目默认跳过，需覆盖时请求带 `on_conflict:"replace"`（替换保留原
-   `created_at`，`revision` 递增）。
+   invalid|permission_denied` + `err_detail`）；同一 `operation_id` 重放原回执。
+   **逐条隔离、部分失败如实反馈**（r3 定稿：一笔请求在单个写事务内落库以保证存储原子
+   性，但任一条目的校验/授权/ID 冲突只回该条回执，其余条目照常提交——不得整笔
+   `storage_*`）；**不静默覆盖**——冲突条目默认跳过，需覆盖时请求带 `on_conflict:"replace"`
+   （替换保留原 `created_at`，`revision` 递增）。r3 定稿的边界：`note_id` 的 `n-` 形态
+   规范化为无前导零（`n-000500003` ≡ `n-500003`，落库与回执用规范 ID；数值 ≤18 位）；
+   条目来源的书**与既有行的书**都必须在 `book_scopes` 内，否则该条 `permission_denied`
+   （零写、不出 revision/err_detail）；条目的 `revision?` 被忽略（不参与判定）。
 5. **T-04 凭据门控删除/恢复** `POST /api/fp/v1/delete`、`/api/fp/v1/restore`：
    `{cred, interface_version, operation_id, attempt_id, note_id, expected_revision}`；删除 = state
    `trashed`（幂等：已 trashed 返回 `duplicate`），恢复 = state `active`；回执同 update 形态；
    revision 冲突 → `revision_conflict`；书不在 `book_scopes` → `permission_denied`。
-6. **T-05 编辑器 Markdown 预览**。`fp_editor.at` 增加 `mode:"preview"` 与 `on_preview_toggle`；
-   渲染按 T-00 白名单，纯文本转义后加标记（不引外部渲染库、不加网络/外链）；组件版本 +1、
-   内容哈希更新，两个宿主（Reader、Notes 主应用）的钉住表同步；`fp_host.at` 增加
-   `fp_preview_enabled` 纯状态。既有 create/edit 行为与文案不变。
+6. **T-05 编辑器 Markdown 预览（r3 定稿）**。预览是 `FpNoteEditor` 的**组件本地** UI
+   状态：「Preview」/「Edit」按钮切换，预览区渲染 `fp_host.fp_preview_text(draft_text)`；
+   **不新增** `mode:"preview"` prop、`on_preview_toggle` 回调、`fp_preview_enabled`（保持
+   NOTES-006 冻结的 props/事件合同——既有 create/edit 行为与文案不变）。渲染按 T-00
+   白名单输出纯文本节点（不引外部渲染库、不加网络/外链；脚本/外链图片只作文字存在）；
+   链接扫描有界且保尾（不静默丢文本）。组件包版本 `0.1.0 → 0.2.0`（内容变更 = 版本
+   变更）；本仓的内容 SHA 钉住表（Spec）同步，Reader 侧重钉归其宿主消费计划
+   （READER-013，不在本仓改动范围）。
 7. **T-06 验证电池与回归**。新增 `tests/basic/verify_featurepack_extensions.py`（自管生命周期，
-   `--keep`），用例 X-01～X-16 见 §6；回归 `verify_featurepack_service.py`、
+   `--keep`；被测 exe 绑定本检出，缺失/陈旧给具名准备失败；工件走 `NOTES008_ARTIFACTS` /
+   临时目录），用例 X-01～X-24 与编辑器电池 P-1 见 §6；回归 `verify_featurepack_service.py`、
    `verify_featurepack_editor.py --profile vue|vm` 全绿；政策文件样例（含新旧操作集）随测试目录。
 8. **T-07 交付包与 011 交接**。产出：交付 commit、`interface`/健康不变性证明、授权政策样例、
    端点用法（含反例）、电池回放入口与耗时表；写入 READER-011 §9/§10 交接。Reader 侧代码
@@ -164,9 +192,9 @@ FTS5 未核（`db.exec` 经 a2r 标准库），若将来选 FTS5 需先核该面
 
 | delta_id | add/modify/retire | docs/specs/... target | before/after rule | rationale | acceptance IDs |
 |---|---|---|---|---|---|
-| SD-01 | modify | docs/specs/notes/featurepack-service-and-editor.md | 端点表五条 → 追加 search/import/delete/restore 与 capture/update 的 tags | 使合同与实现一致 | AC-01/02/03/05 |
-| SD-02 | modify | 同上（授权/策略节） | operations 五名 → 九名，缺项拒绝语义明确 | 凭据门控一致性 | AC-06 |
-| SD-03 | modify | 同上（UI 组件契约节） | 编辑器 v1（纯文本）→ v2（+预览模式），哈希钉住更新 | 预览交付 | AC-04 |
+| SD-01 | modify | docs/specs/notes/featurepack-service-and-editor.md | 端点表五条 → 追加 search/import/delete/restore/tags（独立标签端点；r3）与各端点边界语义 | 使合同与实现一致 | AC-01/02/03/05 |
+| SD-02 | modify | 同上（授权/策略节） | operations 五名 → 十名（含 `tags`；r3），缺项拒绝语义明确 | 凭据门控一致性 | AC-06 |
+| SD-03 | modify | 同上（UI 组件契约节） | 编辑器 v0.1.0（纯文本）→ v0.2.0（+本地预览开关，props/事件不变），内容 SHA 钉住更新（r3） | 预览交付 | AC-04 |
 | SD-04 | modify | 同上（版本节） | `interface_version` 仍 `notes.fpack/1` 且既有五端点字节兼容声明 | 不升版本、旧客户端零回归 | AC-07 |
 
 auto-os 联合合同（`featurepack-v0.md` §5 样例表）的增补**不在本计划改动范围**，见 §10。
@@ -183,20 +211,30 @@ auto-os 联合合同（`featurepack-v0.md` §5 样例表）的增补**不在本�
 | X-03 | search 大小写折叠 | `ABC` 与 `abc` 同结果集；大小写混合中文不受影响 |
 | X-04 | search 分页 | `total` 与逐页拼接一致、无重无漏、末页 `next_cursor` 缺席 |
 | X-05 | search 越界范围书 | 授权只含 book A 时查 book B → 零命中（另：`book_ids` 夹带未授权书被裁剪或拒） |
-| X-06 | tags 写入/读回 | capture 带 3 标签 → get 回 3；update 换标签 → get 回新；>10 或超长拒且零写 |
+| X-06 | tags 写入/读回 | `/tags` 写 3 标签 → get 回 3；>10、超长单标签（33 字节）、根节点非数组 → `invalid_request` 且零写（r3） |
 | X-07 | import 保留 note_id | 导入 `n-999999` 与 `custom-1` → get 原样；计数器后不会被再次分配 |
 | X-08 | import 重复 | 同 `operation_id` 重放回执；不同 `operation_id` 全等条目 → duplicate，零写 |
 | X-09 | import 冲突 | 同 id 不同正文 → conflict，原条目不变；`on_conflict:"replace"` → 覆盖且 revision 递增 |
-| X-10 | import 伪造 | 哨兵 source_hash / 缺键 / 超长 / 未知键 → invalid，逐条 err_code，零写 |
+| X-10 | import 伪造 | 哨兵 source_hash / 缺键 / 超长 / 未知键 → invalid，逐条 err_code，零写；来源书越权 → 该条 `permission_denied`（r3） |
 | X-11 | import 伪造 note_id | `../../x`、空、超长 → invalid（不进入 SQL 键） |
-| X-12 | delete/restore | 删除后 list 不含、get 返回 trashed；恢复后回 active；revision 前置过期 → revision_conflict |
+| X-12 | delete/restore | 删除后 list 不含、get 返回 trashed（断言 revision 同步）；恢复后回 active；revision 前置过期 → revision_conflict |
 | X-13 | delete 越权 | 未授权书的 note_id → permission_denied（零状态变化） |
 | X-14 | 政策缺新操作 | 仅五旧操作的凭据调 search → permission_denied；加 `search` 后通过 |
-| X-15 | 预览 | 组件预览渲染：粗体/列表/引用生效；`<script>`/`<img src=http…>` 不执行不出图（文本化） |
+| X-15 | 预览（纯函数隔离探针） | `fp_preview_text`：粗体/列表/引用生效；`<script>`/`<img src=http…>` 不执行不出图（文本化） |
+| X-17 | import 越权既有行（r3） | 单书凭据对他书笔记 skip/replace → 该条 `permission_denied`、无 revision/err_detail、行零变化；同批合法条目照常 committed |
+| X-18 | 坏输入零写（r3） | `tags_json` = `"abc"`/`5`/`{}`/`not json`/`null`/`true` → `invalid_request` 且零写；导入条目同形 → `invalid`；`entries_json` 根非数组 → `invalid_request` |
+| X-19 | UTF-8 字节上限（r3） | 标签 30 字节过 / 33 字节拒 / emoji 32 字节过 / 36 字节拒；query 198、200 字节过 / 201 拒；note_id 64 字节过 / 65 拒 |
+| X-20 | note_id 规范化（r3） | `n-000777201` 与 `n-777201` 同 ID：落库与回执为规范 ID；同内容 duplicate、异内容 conflict；库内无 `n-0…` 行 |
+| X-21 | n- 数值槽占用/溢出（r3） | 外部键占了 legacy 槽后导入该号 `n-<槽>` → 该条 invalid、同批其余 committed；20+ 位数值 → invalid；不整笔 `storage_unwritable` |
+| X-22 | LIKE 元字符字面匹配（r3） | `%`/`_`/`P_`/`!%`/`!!` 等命中数 = 独立 SQL `instr` oracle（`%` 不再命中全部） |
+| X-23 | search 越界具名拒绝（r3） | `limit` -1/101/1000 → `invalid_request`，0 = 缺省；`book_ids_json` 非数组/非字符串元素/空串 → `invalid_request` |
+| X-24 | 预览保尾（r3） | `"x["*70 + "TAIL 尾巴"`、70 链接、5000 链接后的结尾句全部保留；63 记号为对照 |
+| P-1 | 预览真实组件（编辑器电池 vue 轨，r3） | 点 Preview → DOM 读回纯文本（标记去除、列表/引用文本形态、`<script>`/外链图片仅为文字）；无 script/img/a 节点、无 src/href/on* 属性、零外部请求；点 Edit 回编辑且草稿逐字不变 |
 | X-16 | 旧客户端零回归 | 五旧端点、source 7 键闭集、`GET /api/health` 逐字 `notes.fpack/1` 全部保持 |
 
 另：既有电池 `verify_featurepack_service.py`、`verify_featurepack_editor.py --profile vue|vm`
-必须全绿（回归门槛）。UI 预览腿须真实组件渲染读回，不以静态文本替代。
+必须全绿（回归门槛）。UI 预览腿须真实组件渲染读回，不以静态文本替代（P-1，编辑器电池
+vue 轨；X-15/X-24 是纯函数探针，只作补充）。vm 轨按 §10-6 裁定以「相对基线零回归」关闭。
 
 ## 7. 验收标准
 
@@ -220,24 +258,28 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 - [x] T-00 冻结基线与三项有界决策（note_id 命名空间、检索实现、预览白名单）
   - 依赖：无。affected：`repository.at`（门控/计数器）、`fp_editor.at`、两宿主钉住表。
   - 关闭：决策摘要 + 现状/限制表进 §4/§5；任一未决机制不得先实现持久化。
-- [ ] T-01 标签与授权扩展（capture/update 的 tags；operations 追加四名）
-  - 依赖：T-00。关闭：X-06/X-14 草案级验证；旧五操作零回归。
-- [ ] T-02 跨书检索端点与范围/分页语义
-  - 依赖：T-00/T-01。关闭：X-02～X-05。
-- [ ] T-03 保留 note_id 的导入端点（逐条回执/幂等/冲突/伪造拒绝）
-  - 依赖：T-01。关闭：X-07～X-11。
+- [x] T-01 标签与授权扩展（独立 `/tags` 端点 + 第十名 `tags`；r3 定稿）
+  - 依赖：T-00。关闭：X-06/X-14/X-18/X-19 绿；旧五操作零回归（服务电池 67/0/0）。
+  - 修复轮（2026-11-28）：F-02 根节点非数组零写、F-03 UTF-8 字节上限——7f890d0。
+- [x] T-02 跨书检索端点与范围/分页语义（r3：字面匹配 + 具名拒绝）
+  - 依赖：T-00/T-01。关闭：X-02～X-05、X-22、X-23 绿。
+  - 修复轮（2026-11-28）：F-05 LIKE 转义 / limit·cursor·book_ids 拒绝、F-03 query 字节上限——7f890d0。
+- [x] T-03 保留 note_id 的导入端点（逐条回执/幂等/冲突/伪造拒绝/越权拒绝；r3）
+  - 依赖：T-01。关闭：X-07～X-11、X-17、X-20、X-21 绿。
+  - 修复轮（2026-11-28）：F-01 既有行 scope 门、F-04 note_id 规范化与槽占用逐条回执——7f890d0。
 - [x] T-04 凭据门控删除与恢复
   - 依赖：T-01。关闭：X-12/X-13。
-- [ ] T-05 编辑器预览模式（组件 v2 + 两宿主哈希钉住）
-  - 依赖：T-00。关闭：X-15 + `verify_featurepack_editor.py` 两 profile 回归。
-  - 现状（2026-11-27 晚）：实现完成（组件 v2 + `fp_preview_text/inline/unlink`），X-15 绿、
-    SFC 生成面已核；编辑器电池 **vue 29/0/0 exit 0**；**vm profile 未过**（create 链
-    M-5b0/M-5a 两条 FAIL + 整跑超时——当次机器上有他会话 7 个 cargo/rustc 并发，疑似
-    原生窗口丢事件；待机器空闲复跑定性），故仍未勾选。
-- [ ] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿
-  - 依赖：T-02～T-05。关闭：X-01～X-16 + 既有两电池 exit 0；耗时表入账。
-  - 现状（2026-11-27 晚）：扩展电池 16/16、服务电池 67/0/0、编辑器电池 vue 29/0/0；
-    **编辑器电池 vm profile 未过**（见 T-05 现状），未勾选。
+- [x] T-05 编辑器预览（组件本地 Preview/Edit 开关；包版本 0.2.0 + Spec 内容 SHA 重钉；r3 定稿）
+  - 依赖：T-00。关闭：X-15/X-24 + 编辑器电池 P-1（真实组件 DOM 读回）+ 两 profile 回归
+    （vm 按 §10-6「相对基线零回归」）。
+  - 修复轮（2026-11-28）：F-07 预览保尾、F-06 真实组件用例 P-1；vue **33/0/0 exit 0**
+    （29 既有 + P-1a～d），vm **11 PASS/7 FAIL 且失败集与基线逐条相同**——7f890d0。
+- [x] T-06 验证电池 `verify_featurepack_extensions.py` + 既有电池回归全绿（X-01～X-24；r3）
+  - 依赖：T-02～T-05。关闭：X-01～X-24 全绿 + 既有电池（vm 按 §10-6 口径）；耗时表见 §9。
+  - 修复轮（2026-11-28）：F-09 入口绑定被测树（缺失/陈旧=具名准备失败，不再按 mtime
+    选别处 exe、不再回退 `auto service --server rust`、不硬编码 plan-artifacts）、F-11 断言
+    补齐；新基线：扩展 **25/25 exit 0**、服务 **67/0/0 exit 0**、编辑器 vue **33/0/0 exit 0**、
+    vm 零回归——7f890d0。
 - [x] T-07 交付包与 READER-011 交接（commit/政策样例/端点反例/回放入口）
   - 依赖：T-06。关闭：交接记录写入 011 §9/§10；本仓归档待 AC-08 后由 merge 执行。
 - [ ] T-08 review（独立上下文，AC-08）与 merge（AC-09）——分别由 review/merge 阶段执行，未开始前保持未勾选。
@@ -318,6 +360,58 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 **pending_closeout_gates**: 修复后在新冻结基线上重跑受影响门——扩展电池（带显式 exe）+ 新增反例用例、服务电池、编辑器电池 vue 轨（本会话均未重跑后两者）；vm 轨维持「相对基线零回归」口径（已授权）。| affected task_ids: T-01、T-02、T-03、T-05、T-06（按派单要求未改勾选，交 work 重开）| next: work（按 F-01～F-09 修复并提交；F-08 需计划修订）→ review 复审受影响 AC
 
 2026-11-28 · stage: goal | plan_id: NOTES-008 | plan_revision: r2 | round: 2 | from: review | to: work | status: executing | outcome: needs_fix（独立复审 ccd554d；状态修复 execution_done→executing；受影响 T-01/T-02/T-03/T-05/T-06 重开） | worktree: D:/autostack/.wt/notes-008/auto-notes | commit: a403584 | next: work
+
+2026-11-28 · stage: new（work 内的有界修订）| plan_id: NOTES-008 | plan_revision: **3** | from: work（复审 F-08 / needs_fix）| outcome: **pass**（r3 定稿，next: work 继续修复轮）| 变更面: §0 修订说明、§1-3 括注、§5 T-01/T-02/T-03/T-05/T-06、SD-01/02/03、§6 用例表（X-06/10/12/15 修订 + X-17～X-24、P-1 新增）| **不变**: §1 五项目标、§7 AC-01～09 文字（已逐字核对未改）、仓库范围 | 修订内容: ① 标签 = 独立 `/api/fp/v1/tags` + 第十名 `tags`（capture/update 不携带）；② 预览 = 组件本地 Preview/Edit 开关、无新 prop/回调、`fp_preview_enabled` 不设，包版本 0.2.0 + Spec SHA 重钉（Reader 侧重钉归 READER-013）；③ search 条目 = 整段 `body`，无 `snippet`/`truncated`；④ 导入 `revision?` 被忽略；⑤ 修复后边界语义（UTF-8 字节上限、`limit` 0=缺省且越界拒绝、`book_ids_json` 须为非空字符串数组、LIKE 字面匹配、`note_id` 规范化、越权逐条 `permission_denied`、单事务 + 逐条隔离）| 依据: auto-plan-new「Revisions and authorization」——实现细节修订、目标与 AC 不变，沿用既有授权 | next: work（修复轮收口）
+
+2026-11-28 · stage: work | plan_id: NOTES-008 | plan_revision: r3 | outcome: **pass**（execution_done）| worktree_path: D:/autostack/.wt/notes-008/auto-notes | branch: plan-008-dev | base_commit: 2b47583 | code_commit: 7f890d0（实现 + 永久用例）→ 8277e17（Spec r3 同步）| dependency_revisions: 无代码依赖（auto-os 联合合同 45398de 只读；本轮未改他仓）| task_ids: T-01/T-02/T-03/T-05/T-06 重开项全部闭合；T-00/T-04/T-07 维持；T-08 归 review/merge | blockers: 无 | next_responsible_role: review（T-08，独立上下文复审受影响 AC-01～04、06、07 与 r3 修订）
+
+**入口核对**: `git rev-parse --show-toplevel` = 工作树、分支 `plan-008-dev`、起点 HEAD 9a56fc5（= 复审 reviewed_commit a403584 之上的纯计划文档提交，`src`/`tests` 零差异）、工作树干净。**工具**: Python 3.14.2 · auto CLI（同复审）· cargo dev profile。
+
+**闭环行（发现 → 不变量 → 受影响路径 → 修复与永久用例 → 当前结果 → 剩余缺口）**。工件根 `D:/autostack/plan-artifacts/notes-008/fix/`；「红」= 修复前 exe（HEAD 9a56fc5 的 debug 构建，副本 `old-back-9a56fc5.exe`）跑**同一份新电池**的输出，`ext-red-before-fix-3.log`（exit 1，PASS=13 FAIL=12）；「绿」= 修复后 `ext-green-final.log`（exit 0，PASS=25 FAIL=0）。复审反例回放 `probe-after-fix.log`（`review/probe.py` 原样对新 exe）。
+
+- **F-01** → `book_scopes` 是唯一授权边界，条目来源书与**既有行的书**都须过门 → `fp_import` 既有行分支（skip / replace / 同内容 duplicate）+ 同因面「条目来源书越权」 → 既有行 `book_id` 过 `fp_scope_allows`，越权逐条 `permission_denied`（无 revision、无 err_detail）；来源书越权由 `invalid` 改为同码；**X-17**（skip/replace/同批混合，行零变化、合法条目照常 committed）、X-10 期望更新 → 红: X-17 FAIL（skip 回 `conflict` 并带出 revision 3；replace 回 `committed`、行被改写）→ 绿: X-17 PASS；probe P1a/P1b = `permission_denied`、P1c 行不变 → 剩余: 无（请求级整笔拒绝不提供，与计划「逐条回执」一致）。
+- **F-02** → 坏输入零写 → `/tags` 的 `tags_json`、import 条目 `tags_json`；同因面 `entries_json`、`book_ids_json` 根节点 → `fe_json_array` 显式核根节点（`json.parse` 失败不抛得 null、`json.len` 对非数组得 0，原 catch/拒绝分支不可达）→ **X-18**、X-06 补非数组用例、X-23b → 红: X-06/X-18 FAIL（`"abc"`/`5`/`{}`/`not json` → `ok:true`、标签置 `[]`、revision+1）→ 绿 → 剩余: 行为收紧一处——导入条目**缺** `tags_json` 由「当无标签」改为 `invalid`（已入 Spec）。
+- **F-03** → 凡声明为字节的上限按 UTF-8 字节 → 标签 32、`query` 200、`note_id` 64（a2r 对局部字符串 `len()` 生成 `chars().count()`）→ `fe_utf8_len` 统一判定 → **X-19**（30/33 字节、emoji 32/36 字节、query 198/200/201、note_id 64/65）→ 红: 33 字节标签通过、revision 多推进 → 绿 → 同类核查: `text` 1..=16384 已是字节；**来源 7 键字段**（book_id/source_hash 128、title/author/quote 256、locator 64/1024）实为**字符数**，属 NOTES-006 冻结面且 Spec 未声明字节——未改，已在 Spec NOTES-008 节明示单位 → 剩余缺口: 若要把来源字段改字节属 NOTES-006 合同变更，不在本计划。
+- **F-04** → ID 冲突只影响该条；`n-` 数值同值即同 ID → 既有行查找/落库/回执；同因面 legacy 槽被外部键占用、溢出数值 → `fe_note_id_canon` 去前导零（落库与回执用规范 ID）、数值 >18 位 `invalid`、legacy 槽占用预检逐条 `invalid` → **X-20**、**X-21** → 红: X-20 FAIL（`n-000777201` 另立一行）、X-21 FAIL（整笔 `storage_unwritable`、溢出 ID 被接受落为计数器号）→ 绿；probe P3 `n-000500003` → `conflict`（不再 storage 错误）、P3 batch 两条逐条回执 → **计划/Spec 原文对照**: 计划 §5 T-03「逐条提交、部分失败如实反馈」、Spec「单事务……任一条目校验失败只影响该条，其余照常提交」——二者一致，故**保留单事务**（存储原子性）+ 逐条隔离，只修 ID 规范化与回执 → 剩余: 无 SAVEPOINT；预检覆盖 `note_id` PK 与 `legacy_id` UNIQUE 两个约束，其它存储错误仍整笔回滚（存储错误应如此）。
+- **F-05** → 查询词按字面匹配；越界输入具名拒绝 → `fp_search` 的 LIKE 拼接、limit 钳制、`book_ids_json` 解析 → `ESCAPE '!'`（`!`→`!!`、`%`→`!%`、`_`→`!_`）；`limit` 0=缺省 20，<0/>100 → `invalid_request`；`cursor`<0 拒；`book_ids_json` 须为非空字符串数组 → **X-22**（与独立 SQL `instr` oracle 逐值相等）、**X-23/X-23b** → 红: X-22 FAIL（`%`/`_` 命中 22 条=全部）、X-23/X-23b FAIL → 绿；probe P5b/P5c/P5f 一致 → 剩余: `limit` 是线上必填 int，显式 0 与缺省不可区分，定为缺省（已入 Spec/计划）。
+- **F-06** → 预览腿须真实组件渲染读回 → 编辑器电池 vue 轨 → 新增 **P-1a～d**（点 Preview → 组件根列 DOM 读回：标记去除、`│ 引用`/`- 列表` 文本形态、`<script>`/外链图片仅为文字；无 script/img/a/iframe 节点、无 src/href/on* 属性；零 `example.com` 请求；点 Edit 回编辑、草稿逐字不变、双实例仍在）→ `editor-vue-3.log` vue **33/0/0 exit 0**（P-1 用例段 105ms）→ 如实记录: 首跑 `editor-vue-2.log` P-1a FAIL 是**用例自身定位层级错**（取到头行而非组件根列，读回空文本），修正用例后复跑绿；`editor-vue-1.log` 是版本号提升前主动中止的一次（未产出结果）→ 剩余: vm 轨不加预览用例（vm 轨 create 链基线红，预览按 §10-6 口径只以 vue 轨为证）。
+- **F-07** → 预览不静默丢文本 → `fp_host.fp_preview_unlink` 的 64 次守卫 → 循环上界 4096、触顶把剩余原文整段接回、每次迭代至少消费一个记号 → **X-24**（`"x["*70+"TAIL 尾巴"`、70 链接、5000 链接后的结尾句；63 记号为对照）+ P-1a 草稿含同一尾部输入 → 红: X-24 FAIL（`x[…[` 之后无 TAIL）→ 绿 → 剩余: 无。
+- **F-08** → 计划与实现一致且有修订记录 → §1/§5/SD/§6 → r3 有界修订（见上条 stage:new 记录）+ Spec NOTES-008 节同步（8277e17:端点表、标签形态、长度单位、检索口径、导入口径、删除/恢复、授权十名、组件 v0.2.0 与内容 SHA 表、验证入口）→ 当前: AC 文字逐字未改；**回到计划原形态的唯一一项** = 组件包版本 +1（0.1.0→0.2.0，Spec「组件内容变更 = 版本变更」）→ 剩余: Reader 侧重钉归 READER-013（本仓不碰）。
+- **F-09** → 永久验证入口绑定被测树 → `verify_featurepack_extensions.py` 的 exe 解析、工件目录、探针工程、`AUTO_*_ROOT` → `resolve_service_exe`：`rust-workspace/auto-notes-*-back` → `.cargo/config.toml` target-dir → `debug/<成员>.exe`，并核生成 Rust 含本树 `src/back/*.at` 全部函数名且 exe 不早于生成件；失败 = `PREP_FAILED:` exit 3；删除 mtime 搜索与 `auto service --server rust` 回退；工件 = `NOTES008_ARTIFACTS` 或系统临时目录；`auto` 各仓根由环境或主检出同级布局推导 → 当前: 不带 `--service-exe` 在工作树内解析到 `generated-consumers/f3f98a9e/debug/auto-notes-55296b86-back.exe` 并 exit 0（`ext-green-final.log` 首行）；具名失败路径实跑可达（`ext-green-1.log`：`PREP_FAILED: PREP_MISSING … exit 3`，当时我把 target-dir 相对路径按 `.cargo/` 目录解析，已修为按工作区根）→ 剩余: 绑定是「函数名在场 + 时间戳」而非内容哈希；服务电池/编辑器电池的工件缺省仍为 `plan-artifacts/plan-006`（NOTES-006 既有入口，未在本计划改）。
+- **F-10** → 修订前置对着持锁后的值 → `fe_state_change` 的 state/revision/scope 读取 → 读取移入 `BEGIN IMMEDIATE` + 重放判定之后（未找到/越权在事务内 ROLLBACK 后回具名码）→ 永久用例: X-12/X-13/X-17 后续状态断言仍绿；同态 `duplicate` 先于 revision 比较保持（幂等，符合计划 T-04 原文），已在 Spec 明示 → 当前: 复审亦未复现并发；本会话**未新增并发用例** → 剩余缺口: 并发下修订前置无专门时序用例（需要双写者夹具，留待并发锤类入口，不在本轮）。
+- **F-11** → 断言覆盖计划原文 → X-12 补「`get` 返回 trashed 且 revision 同步」；X-06 补 33 字节单标签与非数组；X-05 之外的拒绝面由 X-23b 覆盖 → 红: X-06 FAIL（非数组被接受）→ 绿。
+
+**本会话实跑**（工件 `fix/`）:
+
+| 测试模块 / 实际范围 | 结果与计数 | 准备/构建 | 发现 | 测试本体 | 清理 | 总墙钟 |
+|---|---|---|---|---|---|---|
+| `verify_featurepack_extensions.py`（红，旧 exe 显式指定） | PASS=13 FAIL=12 exit 1（X-06/10/16/17～24 红；X-16 为 X-06 坏写级联） | 0 | — | ≈2s | taskkill 自有 PID | ≈12s |
+| 同命令（绿，不带参数=绑定本树 exe，最终树） | **PASS=25 FAIL=0 exit 0** | 服务启动含在内 | — | ≈2s + 探针 setup 3.7s（X-15/X-24 共用） | 同上 | ≈10s |
+| `verify_featurepack_service.py`（自管，`auto service --server rust`） | **PASS=67 FAIL=0 SKIP=0 exit 0**（`service-1.log`） | release 构建含在总时长内（未单列） | — | — | 自有 PID | 7m13s（01:58:25→02:05:38） |
+| `verify_featurepack_editor.py --profile vue` | **PASS=33 FAIL=0 SKIP=0 exit 0**（29 既有 + P-1a～d；`editor-vue-3.log`） | `auto run` 生成+构建含在内 | — | P-1 段 105ms | 自有 PID | 9m32s（01:21:33→01:31:05） |
+| `verify_featurepack_editor.py --profile vm` | PASS=11 **FAIL=7** SKIP=0 exit 1；7 条 = 基线红逐条相同（M-5b0/M-5a/M-6a/M-6c/M-6d/M-2a/M-2b；PASS/FAIL/BOUNDARY 行与 `reg-editor-vm-baseline.log` diff 为空）（`editor-vm-1.log`） | 同上 | — | — | 自有 PID | 26m30s（01:31:28→01:57:58） |
+| `review/probe.py`（复审反例回放，新 exe） | exit 0，`probe-after-fix.log` | — | — | 数秒 | 自有 PID | — |
+| 构建：`auto build -r rust --gen-only` + `cargo build -p auto-notes-55296b86-back`（dev） | 生成 exit 1*；cargo exit 0 `Finished dev` 6.4s | 生成 2m24s + 4m22s（含与生成无关的 Rust UI 工程构建错误，见下） | — | — | — | — |
+
+\* `--gen-only` 的后端生成成功（`✓ Generated Rust server`、`generation.json` 更新），命令整体 exit 1 来自其后的 **Rust UI 工程**构建（D3D12 类型错误，与本后端无关，`auto-gen-4.log`）；后端 debug exe 随后由 cargo 增量构建产出。生成前两次失败是本会话自己的错（漏一个 `}`；`json.is_valid` 与装配签名漂移不可用），均已修。**机器占用**: 开跑时他会话在构建 ace-av（cargo/rustc 4 个，另有 plan-1142 的 rustc）——debug 增量构建 6.4s 照常执行；vm 轨在确认 cargo/rustc 为 0 后才启动。
+
+**新增用例行为与耗时**（绿跑实测，含各自 setup；`X-15/X-24` 的探针启动 3.7s 单列、两用例共用）:
+
+| 新/改用例 | 行为与 oracle | 实测 | ≤10s |
+|---|---|---|---|
+| X-17 | 单书凭据对他书既有笔记 skip/replace → 逐条 `permission_denied`、无 revision/err_detail、行字节级不变；同批合法条目 committed | 0.04s | 是 |
+| X-18 | 6 种非数组根 → `invalid_request` 且 note 行不变；导入条目同形 3 条 invalid、合法 1 条 committed；`entries_json` 根非数组拒绝 | 0.15s | 是 |
+| X-19 | 字节上限：30/33、emoji 32/36、query 198/200/201、note_id 64/65 | 0.11s | 是 |
+| X-20 | `n-000777201`≡`n-777201`：回执与落库为规范 ID；duplicate/conflict；库内无 `n-0%` 行 | 0.05s | 是 |
+| X-21 | legacy 槽被占 → 该条 invalid、同批好条目 committed、该 `n-<槽>` 未落库；20/40 位数值 invalid | 0.04s | 是 |
+| X-22 | 10 个含元字符查询的命中数 = SQL `instr` oracle | 0.27s | 是 |
+| X-23/X-23b | limit -1/101/1000 拒、0=缺省；7 种坏 `book_ids_json` 拒 | 0.11s | 是 |
+| X-24 | 70/5000 记号后的尾部与结尾句保留（63 为对照） | 0.00s（+共用 setup 3.7s） | 是 |
+| X-06（补） | 33 字节单标签、非数组 → 拒且零写 | 0.06s | 是 |
+| X-12（补） | 删除后 `get.state=trashed`、revision 同步 | 0.08s | 是 |
+| P-1a～d（vue） | 真实组件预览 DOM 读回 + 零外部请求 + Edit 回编辑草稿不变 | 105ms | 是 |
+
+**复用的证据（本会话未重跑）**: vm 基线日志 `reg-editor-vm-baseline.log`（只做 diff 对照）；auto-os 联合合同 45398de（只读）。**未跑**: 统一全局回归（归最终 review/merge）；并发锤/存储追踪入口（本轮未改 NOTES-007 并发模型，F-10 的缺口已如实记）。
 
 ## 10. 待澄清事项
 
