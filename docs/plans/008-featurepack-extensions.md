@@ -125,6 +125,41 @@ source 闭集（未知键显式拒）。扩展只能「同版本追加端点 + �
    端点用法（含反例）、电池回放入口与耗时表；写入 READER-011 §9/§10 交接。Reader 侧代码
    不在本计划改。
 
+### T-00 冻结与有界探针（work，2026-11-27）
+
+**基线冻结**（只读实证，基线 main f62deba，代码与 2b47583 相同）：
+
+| 面 | 事实 |
+|---|---|
+| 授权门控 | `fp_policy_entry(cred, operation)` 逐名比较；operations 现为 capture/read/list_by_book/update/receipt；book_scopes 精确匹配、无通配 |
+| 角色 | 服务 `src/back/repository.at` + `api.at`；组件 `src/front/components/fp_editor.at`、`fp_host.at`；宿主钉住表（Reader、Notes 主应用） |
+| 表结构 | `notes(note_id TEXT PK, legacy_id INTEGER UNIQUE, revision, title, body, tags_json, color, pinned, state, folder, seq, created_at TEXT, updated_at TEXT, book_id, source_json)`；`journal_mode=wal` |
+| ID 分配 | 计数器 `req_seq`（meta）+ `nid_of` → `n-<int>`；导入保留 ID 须推进计数器（§5 T-00(a) 已定稿） |
+| 版本/健康 | `interface_version = notes.fpack/1`；`GET /api/health` 逐字 `{"status":"ok","interface":"notes.fpack/1"}`（本轮实测） |
+| 编辑器 | v1 纯文本 textarea + Submit；无预览、无自动保存（自动保存属 Reader 侧） |
+
+**写入延迟（真实接口，200 条 capture）**：均 22.3ms、最大 53.8ms（含回执/提交）。
+
+**检索规模探针**（release 产物 `target/release/notes-service.exe` 起的隔离服务 + 真实表结构；
+LIKE 于 `lower(title|body|tags_json)`，`ORDER BY seq DESC LIMIT n`，总数独立 COUNT）：
+
+| 规模 | 正文均长 | 库大小 | 分页查询 | 总数统计 |
+|---|---|---|---|---|
+| 200 条 | 真实（seed） | — | 0.4ms | 0.1ms |
+| 1 万条 | 短（合成） | — | 4.1ms | 3.0ms |
+| 5 万条 | 短（合成） | 7.8MB | 18–33ms | 19–25ms |
+| **5 万条** | **296 字（近真实）** | **51MB** | **70–116ms** | **55–112ms** |
+
+**结论与建议（待用户确认，§10 第 3 项）**：单次检索（分页 + 总数）在 5 万条真实文本下约
+130–230ms，交互可接受；10 万条预计 ~0.3–0.5s。建议（a）**不引入 FTS5**，用 LIKE + 明确上限
+（`query` ≤200 字节、`limit` 1..100、`total` 与分页同扫描、单请求超时上限记在 Spec）；
+并在 Spec 记「笔记量 >10 万或单查 >500ms 时重评 FTS5」。附注：服务的 SQLite 绑定是否编入
+FTS5 未核（`db.exec` 经 a2r 标准库），若将来选 FTS5 需先核该面。
+
+**预览白名单（定稿）**：仅粗体 `**x**`、斜体 `*x*`、行内代码 `` `x` ``、围栏代码块、无序/有序
+列表、引用 `> `、链接仅渲染文字（去 href）。其余一律按纯文本转义；禁止 HTML 直通、脚本、
+外链图片、自动加载资源。
+
 ### 规范增量
 
 | delta_id | add/modify/retire | docs/specs/... target | before/after rule | rationale | acceptance IDs |
@@ -213,6 +248,9 @@ T-00 决策冻结后 T-01 才动 schema 语义；T-05 与 T-01 独立；T-06 依
 ② `note_id` 命名空间**收窄**（§5 T-00(a) 定稿，见上）；
 ③ 检索规模**以 T-00 探针数字为准再决定**（LIKE 全表 vs FTS5），不在草案预设，探针结果与建议
    回填本计划 §4 并交用户裁定。`outcome: pass`，`next: work T-00`。
+
+
+2026-11-27 · stage: work | plan_id: NOTES-008 | plan_revision: r2 | outcome: executing（T-00 冻结与探针完成；检索规模待用户确认） | worktree: D:/autostack/.wt/notes-008/auto-notes（分支 plan-008-dev，基线 f62deba）| base_commit: 2b47583 | dependency_revisions: 无 | task_ids: **T-00 探针与决策已出，待 §10-3 确认后闭合**；T-01～T-07 未开始 | evidence: 见 §5「T-00 冻结与有界探针」——写入 22.3ms 均/53.8ms 峰；检索 5 万条真实文本 130–230ms/次；FTS5 建议不引入（待确认）；note_id 命名空间收窄定稿；预览白名单定稿。工件：`plan-artifacts/notes-008/`（探针脚本 seed.py / probe_scale.py / probe_scale3.py、隔离数据 probe/）| blockers: §10-3 检索规模裁定 | next_responsible_role: user → work T-01
 
 ## 10. 待澄清事项
 
