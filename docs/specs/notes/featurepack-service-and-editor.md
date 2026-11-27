@@ -325,8 +325,10 @@ FTS5**（届时须先核服务的 SQLite 绑定是否编入 FTS5）。不宣称�
   落库与回执均用规范 ID）。插入 `n-<数值>` 时把计数器推进到不小于其数值；若该数值的
   legacy 槽已被别的笔记占用，该条 `invalid`（不整笔失败）。
 - **授权**：条目来源的 `book_id` 与**既有行的 `book_id`** 都必须在该凭据的 `book_scopes`
-  内；否则该条 `permission_denied`（零写；回执不带 `revision`/`err_detail`——不泄露该
-  笔记的任何事实）。
+  内；否则该条 `permission_denied`（零写；回执不带 `revision`/`err_detail`——除「该 ID
+  已存在」这一事实外不泄露该笔记的其他内容；与「ID 不存在」的 `committed` 可区分）。
+- `replace` 覆盖 body/title/tags/source，**不改行的 `book_id`**：覆盖后 `get` 返回的书与
+  来源快照的书可能不同（调用方需一致时删除后重建）。
 - 同规范 `note_id` 已存在：内容全等（body/tags_json/source_json）= `duplicate`；不同 =
   `conflict`（`skip` 保留原条目；`replace` 覆盖 body/title/tags/source 并 `revision+1`，
   保留 created_at）。条目的 `revision?` 字段被忽略（不参与判定）。
