@@ -26,7 +26,7 @@ style primary_btn = "h-9 w-auto border-0 flex items-center gap-1.5 px-3 rounded-
 // ── 快速卡片行视图（NOTES-002 T-02；view fn 调用点内联——同 NoteRow 律）。
 // 附件行：URL 文本投影 + 图片块形真实预览（下载链接缺口 owner=工具链——
 // link 仅 router `to:` 形）。
-view fn CardAssetRow(a: Asset) {
+view fn CardAssetRow(a: AssetView) {
     col {
         style: "items-stretch gap-1 w-full"
         row {
@@ -82,7 +82,7 @@ view fn CardRecentRow(k: int, title: str) {
 widget App {
     // NOTES-006 T-03：FeaturePack 可嵌入编辑组件（主应用第一消费者）——
     // 目录包形态（reader components 先例）：包内 widget 名并入组件注册表。
-    use { package: official from "./components" }
+    use { package: fpack from "./components" }
 
     msg { Init, NewNote, ToggleDarkMode, SetMode(str), SetAccent(str), ToggleSettings,
           FpEditDraft(str), FpEditSubmit(str), FpEditRebase,

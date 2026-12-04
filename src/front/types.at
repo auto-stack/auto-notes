@@ -16,7 +16,7 @@ type Folder {
 }
 
 /// 附件投影（NOTES-002 T-02 快速卡片附件条；镜像 back api.AssetView）。
-type Asset {
+type AssetView {
     asset_id str
     note_id str
     name str

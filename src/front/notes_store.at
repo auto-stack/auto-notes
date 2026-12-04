@@ -217,7 +217,7 @@ store NotesStore {
         var widget_open bool = false
         var card_wide bool = false
         var card_sort_title bool = false
-        var card_assets []Asset = []
+        var card_assets []AssetView = []
         var card_recent []int = []
 
         // ── TODO-006：Work Items FeaturePack 嵌入面板状态 ──────────────────
@@ -255,7 +255,7 @@ store NotesStore {
             .search = ""
             .active_folder = "all"
             .active_tag = ""
-            .notes = list_notes()
+            .notes = list_notes().await
             .SeedVocab()
             .active_id = 0
             .LoadDraft()
@@ -263,7 +263,7 @@ store NotesStore {
             // ── NOTES-006 T-07：FP 草稿恢复（检查点恢复；命名空间稳定至重启）──
             // create 槽与活动笔记 edit 槽；持久态 saving = 回包未观察 → pending。
             // 编辑槽与服务器已同文 = 已随主路径提交 → 清槽记 saved（不误报脏）。
-            var ck FpDraftRow = fp_draft_get(fp_draft_key("local", "notes-main", "create", "create"))
+            var ck FpDraftRow = fp_draft_get(fp_draft_key("local", "notes-main", "create", "create")).await
             if ck.found {
                 .fp_create_text = ck.text
                 .fp_create_input_ver = ck.input_ver
@@ -276,10 +276,10 @@ store NotesStore {
                 .fp_create_gen = .fp_create_gen + 1
             }
             if .draft_id != 0 {
-                var ek FpDraftRow = fp_draft_get_note(.draft_id, "edit")
+                var ek FpDraftRow = fp_draft_get_note(.draft_id, "edit").await
                 if ek.found {
                     if ek.text == .draft_body {
-                        fp_draft_delete_note(.draft_id, "edit")
+                        fp_draft_delete_note(.draft_id, "edit").await
                         .fp_edit_state = "saved"
                         .fp_edit_op = ""
                     } else {
@@ -299,7 +299,7 @@ store NotesStore {
                         .fp_edit_state = ek.state
                         if ek.state == "saving" {
                             .fp_edit_state = "pending"
-                            fp_draft_put_note(.draft_id, "edit", ek.text, "pending", ek.op, ek.base_rev, ek.input_ver)
+                            fp_draft_put_note(.draft_id, "edit", ek.text, "pending", ek.op, ek.base_rev, ek.input_ver).await
                         }
                         .fp_edit_op = ek.op
                         .fp_edit_base_rev = ek.base_rev
@@ -308,7 +308,7 @@ store NotesStore {
                     }
                 }
                 // 来源卡投影（主应用本地全权面；主应用按本地 OS 用户查询）。
-                var sv FpSourceView = fp_source_of_note(.draft_id)
+                var sv FpSourceView = fp_source_of_note(.draft_id).await
                 .fp_src_note = .draft_id
                 .fp_src_nid = sv.note_id
                 .fp_src_book = sv.book_id
@@ -853,12 +853,12 @@ store NotesStore {
         // FP edit 槽随显式丢弃清除（T-07：保留或丢弃须有明确用户动作）。
         .DiscardDraft -> {
             if .draft_id != 0 {
-                fp_draft_delete_note(.draft_id, "edit")
+                fp_draft_delete_note(.draft_id, "edit").await
             }
             if .search == "" {
-                .notes = list_notes()
+                .notes = list_notes().await
             } else {
-                .notes = search_notes(.search)
+                .notes = search_notes(.search).await
             }
             var found bool = false
             var i int = 0
@@ -920,7 +920,7 @@ store NotesStore {
             }
             if need_save {
                 if .draft_id != 0 {
-                    fp_draft_put_note(.draft_id, "edit", .draft_body, .fp_edit_state, .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver)
+                    fp_draft_put_note(.draft_id, "edit", .draft_body, .fp_edit_state, .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver).await
                 }
             }
             var cneed_save bool = false
@@ -934,7 +934,7 @@ store NotesStore {
                 cneed_save = true
             }
             if cneed_save {
-                fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), .fp_create_text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver)
+                fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), .fp_create_text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver).await
             }
             var flushed bool = true
             // F-R8-03：flush 成功时 notes 已刷新且 active_id 已按目标 id 重定位，
@@ -951,7 +951,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -963,16 +963,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 var saved bool = fr.ok
                 if saved == false {
                     .conflict = true
@@ -986,7 +986,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1008,7 +1008,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         saved = true
                                     }
@@ -1026,9 +1026,9 @@ store NotesStore {
                     .has_prev = false
                     .has_prev2 = false
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                     var kf int = 0
                     var found bool = false
@@ -1064,11 +1064,11 @@ store NotesStore {
                 .ApplyFilter()
                 // ── FP edit 槽恢复（切回已检查点笔记）+ 来源卡刷新（T-07）──
                 if .draft_id != 0 {
-                    var ek2 FpDraftRow = fp_draft_get_note(.draft_id, "edit")
+                    var ek2 FpDraftRow = fp_draft_get_note(.draft_id, "edit").await
                     if ek2.found {
                         if ek2.text == .draft_body {
                             // 已随主路径提交（同文）——清槽记 saved，不误报脏。
-                            fp_draft_delete_note(.draft_id, "edit")
+                            fp_draft_delete_note(.draft_id, "edit").await
                             .fp_edit_state = "saved"
                             .fp_edit_op = ""
                         } else {
@@ -1087,7 +1087,7 @@ store NotesStore {
                             .fp_edit_state = ek2.state
                             if ek2.state == "saving" {
                                 .fp_edit_state = "pending"
-                                fp_draft_put_note(.draft_id, "edit", ek2.text, "pending", ek2.op, ek2.base_rev, ek2.input_ver)
+                                fp_draft_put_note(.draft_id, "edit", ek2.text, "pending", ek2.op, ek2.base_rev, ek2.input_ver).await
                             }
                             .fp_edit_op = ek2.op
                             .fp_edit_base_rev = ek2.base_rev
@@ -1095,7 +1095,7 @@ store NotesStore {
                             .fp_edit_gen = .fp_edit_gen + 1
                         }
                     }
-                    var sv2 FpSourceView = fp_source_of_note(.draft_id)
+                    var sv2 FpSourceView = fp_source_of_note(.draft_id).await
                     .fp_src_note = .draft_id
                     .fp_src_nid = sv2.note_id
                     .fp_src_book = sv2.book_id
@@ -1136,7 +1136,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -1148,16 +1148,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var r RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var r RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 if r.ok {
                     .dirty = false
                     .conflict = false
@@ -1166,9 +1166,9 @@ store NotesStore {
                     .has_prev = false
                     .has_prev2 = false
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                     .LoadDraft()
                     .ApplyFilter()
@@ -1184,7 +1184,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1206,7 +1206,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         .dirty = false
                                         .conflict = false
@@ -1215,9 +1215,9 @@ store NotesStore {
                                         .has_prev = false
                                         .has_prev2 = false
                                         if .search == "" {
-                                            .notes = list_notes()
+                                            .notes = list_notes().await
                                         } else {
-                                            .notes = search_notes(.search)
+                                            .notes = search_notes(.search).await
                                         }
                             .LoadDraft()
                             .ApplyFilter()
@@ -1247,7 +1247,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -1259,16 +1259,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 var saved bool = fr.ok
                 if saved == false {
                     .conflict = true
@@ -1282,7 +1282,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1304,7 +1304,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         saved = true
                                     }
@@ -1339,13 +1339,13 @@ store NotesStore {
                             f = .active_folder
                         }
                     }
-                    var rid str = next_request_id("ui-new")
-                    var created Note = create_note("", "", f, rid)
+                    var rid str = next_request_id("ui-new").await
+                    var created Note = create_note("", "", f, rid).await
                     if created.id == 0 {
                         // 创建失败不冒充成功（SD-10）
                         .conflict = true
                     } else {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                         .active_id = 0
                         .LoadDraft()
                         .ApplyFilter()
@@ -1367,12 +1367,12 @@ store NotesStore {
             if .draft_id != 0 {
                 // 删除必需写入失败不得冒充成功（F-R8-01）：服务端拒绝时置
                 // conflict 可见并不刷新/不清本地草稿，保留重试条件。
-                var del_ok bool = delete_note(.draft_id)
+                var del_ok bool = delete_note(.draft_id).await
                 if del_ok {
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                     .active_id = 0
                     .LoadDraft()
@@ -1422,7 +1422,7 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         } else {
                             if .draft_body != .pend_body {
@@ -1434,16 +1434,16 @@ store NotesStore {
                                 .has_prev = true
                                 .prev_title = .pend_title
                                 .prev_body = .pend_body
-                                .draft_request_id = next_request_id("ui-edit2")
+                                .draft_request_id = next_request_id("ui-edit2").await
                                 .BindIntent()
                             }
                         }
                     }
                     if .draft_request_id == "" {
-                        .draft_request_id = next_request_id("ui-edit")
+                        .draft_request_id = next_request_id("ui-edit").await
                         .BindIntent()
                     }
-                    var fr2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                    var fr2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                     var saved2 bool = fr2.ok
                     if saved2 == false {
                         .conflict = true
@@ -1457,7 +1457,7 @@ store NotesStore {
                         }
                         if adj {
                             if .has_prev {
-                                var srv RepoResult = get_note_r(.draft_id)
+                                var srv RepoResult = get_note_r(.draft_id).await
                                 if srv.ok {
                                     var matched bool = false
                                     if srv.doc.title == .prev_title {
@@ -1479,7 +1479,7 @@ store NotesStore {
                                         .has_prev = false
                                         .has_prev2 = false
                                         .BindIntent()
-                                        var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                        var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                         if r2.ok {
                                             saved2 = true
                                         }
@@ -1496,9 +1496,9 @@ store NotesStore {
                         .has_prev = false
                         .has_prev2 = false
                         if .search == "" {
-                            .notes = list_notes()
+                            .notes = list_notes().await
                         } else {
-                            .notes = search_notes(.search)
+                            .notes = search_notes(.search).await
                         }
                         .LoadDraft()
                         .ApplyFilter()
@@ -1507,7 +1507,7 @@ store NotesStore {
                 if .conflict == false {
                     // F-R9-01：?Note None 被框架映射为 HTTP 404、生成客户端直接
                     // 抛异常，调用点收不到 null——必须走结构化结果端点接收失败。
-                    var pr RepoResult = toggle_pin_result(pin_target)
+                    var pr RepoResult = toggle_pin_result(pin_target).await
                     if pr.ok == false {
                         // 置顶必需写入失败不得冒充成功（F-R8-01）：置 conflict
                         // 可见，不刷新工作集/不清草稿（LoadDraft 会清 conflict，
@@ -1517,9 +1517,9 @@ store NotesStore {
                         .action_error = "pin"
                     } else {
                         if .search == "" {
-                            .notes = list_notes()
+                            .notes = list_notes().await
                         } else {
-                            .notes = search_notes(.search)
+                            .notes = search_notes(.search).await
                         }
                         .LoadDraft()
                         .ApplyFilter()
@@ -1545,7 +1545,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -1557,16 +1557,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 var saved bool = fr.ok
                 if saved == false {
                     .conflict = true
@@ -1580,7 +1580,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1602,7 +1602,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         saved = true
                                     }
@@ -1630,9 +1630,9 @@ store NotesStore {
             if flushed {
                 .search = q
                 if .search == "" {
-                    .notes = list_notes()
+                    .notes = list_notes().await
                 } else {
-                    .notes = search_notes(.search)
+                    .notes = search_notes(.search).await
                 }
                 .active_id = 0
                 .LoadDraft()
@@ -1655,7 +1655,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -1667,16 +1667,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 var saved bool = fr.ok
                 if saved == false {
                     .conflict = true
@@ -1690,7 +1690,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1712,7 +1712,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         saved = true
                                     }
@@ -1729,9 +1729,9 @@ store NotesStore {
                     .has_prev = false
                     .has_prev2 = false
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                 } else {
                     .StashDraft()
@@ -1763,7 +1763,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -1775,16 +1775,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 var saved bool = fr.ok
                 if saved == false {
                     .conflict = true
@@ -1798,7 +1798,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1820,7 +1820,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         saved = true
                                     }
@@ -1837,9 +1837,9 @@ store NotesStore {
                     .has_prev = false
                     .has_prev2 = false
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                 } else {
                     .StashDraft()
@@ -1871,7 +1871,7 @@ store NotesStore {
                         .has_prev = true
                         .prev_title = .pend_title
                         .prev_body = .pend_body
-                        .draft_request_id = next_request_id("ui-edit2")
+                        .draft_request_id = next_request_id("ui-edit2").await
                         .BindIntent()
                     } else {
                         if .draft_body != .pend_body {
@@ -1883,16 +1883,16 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         }
                     }
                 }
                 if .draft_request_id == "" {
-                    .draft_request_id = next_request_id("ui-edit")
+                    .draft_request_id = next_request_id("ui-edit").await
                     .BindIntent()
                 }
-                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                var fr RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                 var saved bool = fr.ok
                 if saved == false {
                     .conflict = true
@@ -1906,7 +1906,7 @@ store NotesStore {
                     }
                     if adj {
                         if .has_prev {
-                            var srv RepoResult = get_note_r(.draft_id)
+                            var srv RepoResult = get_note_r(.draft_id).await
                             if srv.ok {
                                 var matched bool = false
                                 if srv.doc.title == .prev_title {
@@ -1928,7 +1928,7 @@ store NotesStore {
                                     .has_prev = false
                                     .has_prev2 = false
                                     .BindIntent()
-                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                    var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                     if r2.ok {
                                         saved = true
                                     }
@@ -1945,9 +1945,9 @@ store NotesStore {
                     .has_prev = false
                     .has_prev2 = false
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                 } else {
                     .StashDraft()
@@ -1987,7 +1987,7 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         } else {
                             if .draft_body != .pend_body {
@@ -1999,16 +1999,16 @@ store NotesStore {
                                 .has_prev = true
                                 .prev_title = .pend_title
                                 .prev_body = .pend_body
-                                .draft_request_id = next_request_id("ui-edit2")
+                                .draft_request_id = next_request_id("ui-edit2").await
                                 .BindIntent()
                             }
                         }
                     }
                     if .draft_request_id == "" {
-                        .draft_request_id = next_request_id("ui-edit")
+                        .draft_request_id = next_request_id("ui-edit").await
                         .BindIntent()
                     }
-                    var fr2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                    var fr2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                     var saved2 bool = fr2.ok
                     if saved2 == false {
                         .conflict = true
@@ -2022,7 +2022,7 @@ store NotesStore {
                         }
                         if adj {
                             if .has_prev {
-                                var srv RepoResult = get_note_r(.draft_id)
+                                var srv RepoResult = get_note_r(.draft_id).await
                                 if srv.ok {
                                     var matched bool = false
                                     if srv.doc.title == .prev_title {
@@ -2044,7 +2044,7 @@ store NotesStore {
                                         .has_prev = false
                                         .has_prev2 = false
                                         .BindIntent()
-                                        var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                        var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                         if r2.ok {
                                             saved2 = true
                                         }
@@ -2078,7 +2078,7 @@ store NotesStore {
                 }
                 // F-R9-01：走结构化结果端点（?Note None → 404 → 客户端抛异常，
                 // 调用点收不到 null）。
-                var tn RepoResult = update_tags_result(.draft_id, tl)
+                var tn RepoResult = update_tags_result(.draft_id, tl).await
                 if tn.ok == false {
                     // 标签必需写入失败不得冒充成功（F-R8-01）：不更新词表/
                     // 不刷新工作集，置 conflict 可见，草稿保留可重试。revision
@@ -2096,9 +2096,9 @@ store NotesStore {
                         .all_tags.push(t)
                     }
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                     .LoadDraft()
                     .ApplyFilter()
@@ -2124,7 +2124,7 @@ store NotesStore {
                             .has_prev = true
                             .prev_title = .pend_title
                             .prev_body = .pend_body
-                            .draft_request_id = next_request_id("ui-edit2")
+                            .draft_request_id = next_request_id("ui-edit2").await
                             .BindIntent()
                         } else {
                             if .draft_body != .pend_body {
@@ -2136,16 +2136,16 @@ store NotesStore {
                                 .has_prev = true
                                 .prev_title = .pend_title
                                 .prev_body = .pend_body
-                                .draft_request_id = next_request_id("ui-edit2")
+                                .draft_request_id = next_request_id("ui-edit2").await
                                 .BindIntent()
                             }
                         }
                     }
                     if .draft_request_id == "" {
-                        .draft_request_id = next_request_id("ui-edit")
+                        .draft_request_id = next_request_id("ui-edit").await
                         .BindIntent()
                     }
-                    var fr2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                    var fr2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                     var saved2 bool = fr2.ok
                     if saved2 == false {
                         .conflict = true
@@ -2159,7 +2159,7 @@ store NotesStore {
                         }
                         if adj {
                             if .has_prev {
-                                var srv RepoResult = get_note_r(.draft_id)
+                                var srv RepoResult = get_note_r(.draft_id).await
                                 if srv.ok {
                                     var matched bool = false
                                     if srv.doc.title == .prev_title {
@@ -2181,7 +2181,7 @@ store NotesStore {
                                         .has_prev = false
                                         .has_prev2 = false
                                         .BindIntent()
-                                        var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id)
+                                        var r2 RepoResult = update_note_r(.draft_id, .draft_revision, .draft_title, .draft_body, .draft_request_id).await
                                         if r2.ok {
                                             saved2 = true
                                         }
@@ -2208,7 +2208,7 @@ store NotesStore {
                     }
                 }
                 // F-R9-01：结构化结果端点（同 TagAdded）。
-                var tn2 RepoResult = update_tags_result(.draft_id, tl)
+                var tn2 RepoResult = update_tags_result(.draft_id, tl).await
                 if tn2.ok == false {
                     // 标签必需写入失败不得冒充成功（F-R8-01）：不刷新工作集，
                     // 置 conflict 可见，草稿与词表保留可重试。revision 已由上方
@@ -2217,9 +2217,9 @@ store NotesStore {
                     .action_error = "tags"
                 } else {
                     if .search == "" {
-                        .notes = list_notes()
+                        .notes = list_notes().await
                     } else {
-                        .notes = search_notes(.search)
+                        .notes = search_notes(.search).await
                     }
                     .LoadDraft()
                     .ApplyFilter()
@@ -2289,14 +2289,14 @@ store NotesStore {
                 }
             }
             if .fp_edit_op == "" {
-                .fp_edit_op = next_request_id("fp-edit")
+                .fp_edit_op = next_request_id("fp-edit").await
             }
             .fp_edit_sent = text
             .fp_edit_base_rev = .draft_revision
             .fp_edit_state = fp_state_next(.fp_edit_state, "submit")
             // 检查点持久（提交前落盘——丢回包/关页后同操作恢复重试）。
-            fp_draft_put_note(.draft_id, "edit", text, .fp_edit_state, .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver)
-            var fr RepoResult = update_note_r(.draft_id, .fp_edit_base_rev, .draft_title, text, .fp_edit_op)
+            fp_draft_put_note(.draft_id, "edit", text, .fp_edit_state, .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver).await
+            var fr RepoResult = update_note_r(.draft_id, .fp_edit_base_rev, .draft_title, text, .fp_edit_op).await
             if fr.ok {
                 // ack：成功只清已提交那一版输入（sent==text）；提交后继续
                 // 键入（input_ver 已增、draft_body 已新）保留并仍为未保存。
@@ -2305,13 +2305,13 @@ store NotesStore {
                 .fp_edit_op = ""
                 if text == .draft_body {
                     .fp_edit_sent = ""
-                    fp_draft_delete_note(.draft_id, "edit")
+                    fp_draft_delete_note(.draft_id, "edit").await
                 } else {
                     // 提交后继续键入：保留新输入，槽记 dirty（命名空间不变）。
                     .fp_edit_state = fp_state_next(.fp_edit_state, "type")
-                    fp_draft_put_note(.draft_id, "edit", .draft_body, "dirty", "", .draft_revision, .fp_edit_input_ver)
+                    fp_draft_put_note(.draft_id, "edit", .draft_body, "dirty", "", .draft_revision, .fp_edit_input_ver).await
                 }
-                .notes = list_notes()
+                .notes = list_notes().await
                 .ApplyFilter()
                 return
             }
@@ -2323,13 +2323,13 @@ store NotesStore {
             }
             if fr.err_code == "revision_conflict" {
                 .fp_edit_state = fp_state_next(.fp_edit_state, "conflict")
-                var srv RepoResult = get_note_r(.draft_id)
+                var srv RepoResult = get_note_r(.draft_id).await
                 if srv.ok {
                     .fp_edit_conflict_rev = srv.doc.revision
                     .fp_edit_server_body = srv.doc.body
                 }
                 // 冲突检查点：用户稿（.draft_body）与服务端稿并存，槽保留。
-                fp_draft_put_note(.draft_id, "edit", .draft_body, "conflict", .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver)
+                fp_draft_put_note(.draft_id, "edit", .draft_body, "conflict", .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver).await
                 return
             }
             // 磁盘/其他存储失败 → error（不投影为可 Rebase 的修订冲突）。
@@ -2361,13 +2361,13 @@ store NotesStore {
                 }
             }
             if .fp_create_op == "" {
-                .fp_create_op = next_request_id("fp-create")
+                .fp_create_op = next_request_id("fp-create").await
             }
             .fp_create_sent = text
             .fp_create_state = fp_state_next(.fp_create_state, "submit")
             // 检查点持久（提交前落盘——丢回包/关页后同操作恢复重试）。
-            fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver)
-            var n Note = create_note("FP 新建", text, "", .fp_create_op)
+            fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver).await
+            var n Note = create_note("FP 新建", text, "", .fp_create_op).await
             if n.id != 0 {
                 .fp_create_state = fp_state_next(.fp_create_state, "ack")
                 .fp_create_op = ""
@@ -2375,12 +2375,12 @@ store NotesStore {
                     // 成功只清已提交那一版输入；提交后继续键入保留。
                     .fp_create_sent = ""
                     .fp_create_text = ""
-                    fp_draft_delete(fp_draft_key("local", "notes-main", "create", "create"))
+                    fp_draft_delete(fp_draft_key("local", "notes-main", "create", "create")).await
                 } else {
                     .fp_create_state = fp_state_next(.fp_create_state, "type")
-                    fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), .fp_create_text, "dirty", "", 0, .fp_create_input_ver)
+                    fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), .fp_create_text, "dirty", "", 0, .fp_create_input_ver).await
                 }
-                .notes = list_notes()
+                .notes = list_notes().await
                 .ApplyFilter()
                 return
             }
@@ -2426,7 +2426,7 @@ store NotesStore {
         }
         .CardAssetsReload -> {
             if .draft_id != 0 {
-                .card_assets = asset_list(.draft_id)
+                .card_assets = asset_list(.draft_id).await
             }
             // 最近项索引表（工作集顺序；title 排序时按标题字典序重排索引）
             var idx []int = []
@@ -2477,7 +2477,7 @@ store NotesStore {
                 .wi_open_hint = ""
                 if .draft_id != 0 {
                     .wi_loading = true
-                    var r = fp_todo_query(.draft_id)
+                    var r = fp_todo_query(.draft_id).await
                     .wi_loading = false
                     if r.ok {
                         .wi_scope = r.scope
@@ -2538,14 +2538,14 @@ store NotesStore {
             if .draft_id != 0 && .wi_draft_title != "" {
                 .wi_error = ""
                 if .wi_op_id == "" {
-                    .wi_op_id = next_request_id("wi-create")
+                    .wi_op_id = next_request_id("wi-create").await
                 }
-                var att str = next_request_id("att")
-                var cr = fp_todo_create(.draft_id, .wi_draft_title, .wi_op_id, att)
+                var att str = next_request_id("att").await
+                var cr = fp_todo_create(.draft_id, .wi_draft_title, .wi_op_id, att).await
                 if cr.ok {
                     .wi_draft_title = ""
                     .wi_op_id = ""
-                    var qr = fp_todo_query(.draft_id)
+                    var qr = fp_todo_query(.draft_id).await
                     if qr.ok {
                         .wi_scope = qr.scope
                         .wi_note_title = qr.note_title
@@ -2591,11 +2591,11 @@ store NotesStore {
                     }
                 }
                 var want_done bool = !cur_done
-                var op str = next_request_id("wi-done")
-                var att str = next_request_id("att")
-                var sr = fp_todo_set_done(.draft_id, item_id, want_done, cur_rev, op, att)
+                var op str = next_request_id("wi-done").await
+                var att str = next_request_id("att").await
+                var sr = fp_todo_set_done(.draft_id, item_id, want_done, cur_rev, op, att).await
                 if sr.ok {
-                    var qr = fp_todo_query(.draft_id)
+                    var qr = fp_todo_query(.draft_id).await
                     if qr.ok {
                         var rows []FpWorkItemRow = []
                         for it in qr.items {
@@ -2630,11 +2630,11 @@ store NotesStore {
         .WiLinkExisting(item_id) -> {
             if .draft_id != 0 {
                 .wi_error = ""
-                var op str = next_request_id("wi-link")
-                var att str = next_request_id("att")
-                var lr = fp_todo_link(.draft_id, item_id, op, att)
+                var op str = next_request_id("wi-link").await
+                var att str = next_request_id("att").await
+                var lr = fp_todo_link(.draft_id, item_id, op, att).await
                 if lr.ok {
-                    var qr = fp_todo_query(.draft_id)
+                    var qr = fp_todo_query(.draft_id).await
                     if qr.ok {
                         var rows []FpWorkItemRow = []
                         for it in qr.items {
@@ -2681,7 +2681,7 @@ store NotesStore {
 
         .WiOpenTodo -> {
             if .draft_id != 0 {
-                var or = fp_todo_open_target(.draft_id)
+                var or = fp_todo_open_target(.draft_id).await
                 if or.ok {
                     .wi_open_hint = f"AutoTodo 已就绪（${or.todo_url}，来源 ${or.scope}）"
                 } else {
@@ -2695,10 +2695,10 @@ store NotesStore {
                 .wi_error = ""
                 if .wi_draft_title != "" {
                     if .wi_op_id == "" {
-                        .wi_op_id = next_request_id("wi-create")
+                        .wi_op_id = next_request_id("wi-create").await
                     }
-                    var att str = next_request_id("att")
-                    var cr = fp_todo_create(.draft_id, .wi_draft_title, .wi_op_id, att)
+                    var att str = next_request_id("att").await
+                    var cr = fp_todo_create(.draft_id, .wi_draft_title, .wi_op_id, att).await
                     if cr.ok {
                         .wi_draft_title = ""
                         .wi_op_id = ""
@@ -2706,7 +2706,7 @@ store NotesStore {
                         .wi_error = f"${cr.err_code}: ${cr.err_detail}"
                     }
                 }
-                var qr = fp_todo_query(.draft_id)
+                var qr = fp_todo_query(.draft_id).await
                 if qr.ok {
                     .wi_scope = qr.scope
                     .wi_note_title = qr.note_title

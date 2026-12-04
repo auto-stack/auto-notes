@@ -227,12 +227,12 @@ pub fn asset_upload(req UploadRequest) ~UploadReceipt {
     var receipt UploadReceipt = http.upload_commit(session, "incoming/" + assets.asset_file_key(rid))
     // commit 未落文件 = 发布失败（opaque 收据原样回传：status/kind 即真相——
     // 403 路径拒/409 冲突/500 io；不冒认成功）
-    if fs.exists(assets.incoming_abs(rid)) == false {
+    if repository.fs_exists(assets.incoming_abs(rid)) == false {
         return receipt
     }
     var res str = assets.finalize_upload(operation_id, note_id_raw, name, mime, kind_declared, source)
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb {
         return receipt
     }

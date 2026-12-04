@@ -347,12 +347,12 @@ fn launcher_submit(cred str, op str, intent str, text str, src str, nid str, rev
         res = repo_fp_update(cred, nid, rev, text, op)
     }
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb {
         var rc = json.get(okv, "receipt")
         var r_note str = json.as_string(json.get(rc, "note_id"))
         var r_rev int = json.as_int(json.get(rc, "revision"))
-        var rp bool = json.get(okv, "replayed") == true
+        var rp bool = json.as_bool(json.get(okv, "replayed"))
         var rc_json str = json.encode(rc)
         return launcher_receipt_json(op, "committed", r_note, r_rev, "", "", rp, rc_json)
     }
@@ -486,12 +486,12 @@ pub fn jade_export_package(note_id int, export_id str) str {
     while k < an {
         var a AssetView = att_list[k]
         var obj str = assets.assets_root() + "/objects/" + a.sha256
-        if fs.exists(obj) == false {
+        if repository.fs_exists(obj) == false {
             return err_envelope("asset_missing", "original missing for " + a.asset_id)
         }
         var fname str = json.encode(a.seq) + "-" + export_file_name(a.name)
         var dst str = pkg + "/attachments/" + fname
-        if fs.exists(dst) == false {
+        if repository.fs_exists(dst) == false {
             var cp bool = fs.copy_recursive(obj, dst)
             if cp == false {
                 return err_envelope("storage_unwritable", "attachment copy failed for " + a.asset_id)
@@ -564,7 +564,7 @@ pub fn source_capture(cred str, producer str, operation_id str, source_json str,
     }
     var res str = repo_fp_capture(cred, operation_id, source_json, text)
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb == false {
         return res
     }
@@ -582,7 +582,7 @@ pub fn source_capture(cred str, producer str, operation_id str, source_json str,
         var img_mime str = mime_of(attachment_name)
         var ares str = assets_import_for(shot_op, nid_raw, attachment_path, attachment_name, "image", img_mime, "lens")
         var aokv = json.parse(ares)
-        var aokb bool = json.get(aokv, "ok") == true
+        var aokb bool = json.as_bool(json.get(aokv, "ok"))
         if aokb == false {
             return ares
         }
@@ -612,7 +612,7 @@ pub fn ink_save(note_id int, operation_id str, image_path str, image_name str, m
     if note_id < 1 {
         return err_envelope("invalid_request", "note_id must be a positive integer id")
     }
-    if fs.exists(image_path) == false {
+    if repository.fs_exists(image_path) == false {
         return err_envelope("invalid_request", "missing_file: image path does not exist")
     }
     if image_name == "" {
@@ -628,7 +628,7 @@ pub fn ink_save(note_id int, operation_id str, image_path str, image_name str, m
     var img_mime str = mime_of(image_name)
     var ires str = assets_import_for(operation_id, nid_s, image_path, image_name, "image", img_mime, "ink")
     var iokv = json.parse(ires)
-    var iokb bool = json.get(iokv, "ok") == true
+    var iokb bool = json.as_bool(json.get(iokv, "ok"))
     if iokb == false {
         return ires
     }
@@ -644,7 +644,7 @@ pub fn ink_save(note_id int, operation_id str, image_path str, image_name str, m
     var mres str = assets_import_for(model_op, nid_s, tmp, model_name, "file", "application/json", "ink")
     fs.delete(tmp)
     var mokv = json.parse(mres)
-    var mokb bool = json.get(mokv, "ok") == true
+    var mokb bool = json.as_bool(json.get(mokv, "ok"))
     if mokb == false {
         return mres
     }

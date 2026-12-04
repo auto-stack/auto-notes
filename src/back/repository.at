@@ -677,7 +677,7 @@ fn upgrade_if_legacy(db SqliteDb) str {
     }
     var m = json.parse(raw)
     var entries = json.get(m, "entries")
-    var etxt str = json.encode(entries)
+    var etxt str = json.encode(json.get(m, "entries"))
     if etxt.sub(0, 1) != "[" {
         db.exec("ROLLBACK")
         db.exec("INSERT OR REPLACE INTO meta(k,v) VALUES('upgrade_error','manifest entries missing or not an array')")
@@ -709,7 +709,7 @@ fn upgrade_if_legacy(db SqliteDb) str {
             return "upgrade_incomplete"
         }
         var it = json.parse(eraw)
-        var ejson0 str = json.encode(e)
+        var ejson0 str = json.encode(json.get_at(entries, i))
         var entity_lid int = json.as_int(json.get(it, "legacy_id"))
         var eerr str = validate_legacy_entry(ejson0, entity_lid)
         if eerr != "" {
@@ -742,7 +742,7 @@ fn upgrade_if_legacy(db SqliteDb) str {
         }
     }
     var c_v = json.get(m, "counter")
-    var cj str = json.encode(c_v)
+    var cj str = json.encode(json.get(m, "counter"))
     if cj != "null" {
         var counter int = 0
         if cj.sub(0, 1) == "\"" {
@@ -822,7 +822,7 @@ fn repair_legacy_merge(db SqliteDb) str {
     }
     var m = json.parse(raw)
     var entries = json.get(m, "entries")
-    var etxt str = json.encode(entries)
+    var etxt str = json.encode(json.get(m, "entries"))
     if etxt.sub(0, 1) != "[" {
         db.exec("ROLLBACK")
         db.exec("INSERT OR REPLACE INTO meta(k,v) VALUES('upgrade_error','manifest entries missing or not an array')")
@@ -854,7 +854,7 @@ fn repair_legacy_merge(db SqliteDb) str {
             return "upgrade_incomplete"
         }
         var it = json.parse(eraw)
-        var ejson0 str = json.encode(e)
+        var ejson0 str = json.encode(json.get_at(entries, i))
         var entity_lid int = json.as_int(json.get(it, "legacy_id"))
         var eerr str = validate_legacy_entry(ejson0, entity_lid)
         if eerr != "" {
@@ -914,7 +914,7 @@ fn repair_legacy_merge(db SqliteDb) str {
         }
     }
     var c_v = json.get(m, "counter")
-    var cj str = json.encode(c_v)
+    var cj str = json.encode(json.get(m, "counter"))
     if cj != "null" {
         var counter int = 0
         if cj.sub(0, 1) == "\"" {
@@ -1022,7 +1022,7 @@ fn validate_legacy_entity(eraw str, entry_note_id str) str {
     }
     var it = json.parse(eraw)
     var nidv = json.get(it, "note_id")
-    if json.encode(nidv) == "null" {
+    if json.encode(json.get(it, "note_id")) == "null" {
         return "entity missing note_id"
     }
     var nid str = json.as_string(nidv)
@@ -1069,8 +1069,7 @@ fn validate_legacy_entity(eraw str, entry_note_id str) str {
         var tags = json.get(it, "tags")
         var tn int = json.len(tags)
         for g in 0..tn {
-            var el = json.get_at(tags, g)
-            var elj str = json.encode(el)
+            var elj str = json.encode(json.get_at(tags, g))
             if elj.sub(0, 1) != "\"" {
                 return "entity tags element not a string"
             }
@@ -1138,7 +1137,7 @@ fn validate_legacy_entry(ejson str, entity_legacy_id int) str {
             return "manifest legacy_id not an integer"
         }
         var ev = json.get(e, "legacy_id")
-        var lgj str = json.encode(ev)
+        var lgj str = json.encode(json.get(e, "legacy_id"))
         var lid int = 0
         if lgj.sub(0, 1) == "\"" {
             lid = parse_int(json.as_string(ev))
@@ -1169,8 +1168,8 @@ fn validate_legacy_entry(ejson str, entity_legacy_id int) str {
         var tags = json.get(e, "tags")
         var tn int = json.len(tags)
         for g in 0..tn {
-            var el = json.get_at(tags, g)
-            if json.encode(el).sub(0, 1) != "\"" {
+            var elj str = json.encode(json.get_at(tags, g))
+            if elj.sub(0, 1) != "\"" {
                 return "manifest tags element not a string"
             }
         }
@@ -1230,7 +1229,7 @@ fn entry_authority_json(eraw str, ejson str) str {
         tags_json = "[]"
     }
     var pin int = 0
-    if json.encode(json.get(it, "pinned")) == "true" {
+    if json.as_bool(json.get(it, "pinned")) {
         pin = 1
     }
     var state str = json.as_string(json.get(it, "state"))
@@ -1238,7 +1237,7 @@ fn entry_authority_json(eraw str, ejson str) str {
     var seq int = json.as_int(json.get(it, "seq"))
     var leg int = json.as_int(json.get(it, "legacy_id"))
     var mev = json.get(e, "revision")
-    var mej str = json.encode(mev)
+    var mej str = json.encode(json.get(e, "revision"))
     if mej != "null" {
         if mej.sub(0, 1) == "\"" {
             rev = parse_int(json.as_string(mev))
@@ -1247,27 +1246,27 @@ fn entry_authority_json(eraw str, ejson str) str {
         }
     }
     var mtv = json.get(e, "tags")
-    if json.encode(mtv) != "null" {
-        tags_json = json.encode(mtv)
+    if json.encode(json.get(e, "tags")) != "null" {
+        tags_json = json.encode(json.get(e, "tags"))
     }
     var mpv = json.get(e, "pinned")
-    if mpv == true {
+    if json.as_bool(mpv) {
         pin = 1
     } else {
-        if json.encode(mpv) != "null" {
+        if json.encode(json.get(e, "pinned")) != "null" {
             pin = 0
         }
     }
     var msv = json.get(e, "state")
-    if json.encode(msv) != "null" {
+    if json.encode(json.get(e, "state")) != "null" {
         state = json.as_string(msv)
     }
     var mfv = json.get(e, "folder")
-    if json.encode(mfv) != "null" {
+    if json.encode(json.get(e, "folder")) != "null" {
         folder = json.as_string(mfv)
     }
     var mqv = json.get(e, "seq")
-    var mqj str = json.encode(mqv)
+    var mqj str = json.encode(json.get(e, "seq"))
     if mqj != "null" {
         if mqj.sub(0, 1) == "\"" {
             seq = parse_int(json.as_string(mqv))
@@ -1276,7 +1275,7 @@ fn entry_authority_json(eraw str, ejson str) str {
         }
     }
     var mlv = json.get(e, "legacy_id")
-    var mlj str = json.encode(mlv)
+    var mlj str = json.encode(json.get(e, "legacy_id"))
     if mlj != "null" {
         if mlj.sub(0, 1) == "\"" {
             leg = parse_int(json.as_string(mlv))
@@ -1999,8 +1998,11 @@ pub fn test_list_once() int {
     return json.len(arr)
 }
 
-fn fs_exists(p str) bool {
-    return fs.exists(p)
+pub fn fs_exists(p str) bool {
+    if fs.exists(p) {
+        return true
+    }
+    return false
 }
 
 fn fs_read(p str) str {
@@ -2008,7 +2010,11 @@ fn fs_read(p str) str {
 }
 
 fn fs_mkdir(p str) bool {
-    return fs.mkdir_all(p)
+    fs.mkdir_all(p)
+    if fs.is_dir(p) {
+        return true
+    }
+    return false
 }
 
 fn fs_write(p str, c str) bool {
@@ -2028,7 +2034,8 @@ fn fs_write(p str, c str) bool {
 fn fs_copy(a str, b str) bool {
     var ac str = a
     var bc str = b
-    return fs.copy_recursive(ac, bc)
+    fs.copy_recursive(ac, bc)
+    return fs_exists(bc)
 }
 
 fn tags_json_of(item_json str) str {

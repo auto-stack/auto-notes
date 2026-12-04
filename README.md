@@ -66,3 +66,11 @@ AutoOS 通过 [`apps/auto-notes`](https://github.com/auto-stack/auto-os/tree/mai
 ## Work Items 嵌入面板（TODO-006 接入）
 
 已接入 `auto-todo` 提供的 `workitemsfp 0.1.0` 构建期 UI 包与 `work-items.fpack/1` 受管代理（`/api/fp/todo/*`），支持在笔记内查看、创建、关联、切换完成及打开 AutoTodo 工作台，详见 [work-items-panel.md](docs/specs/notes/work-items-panel.md) 与 [TODO-006 归档计划](../auto-todo/docs/plans/archived/006-work-items-featurepack.md)。
+
+## ACE 验收
+
+```sh
+python tests/ace_acceptance.py -v
+```
+
+覆盖 `auto-ui-tool --internal-vm-exec-ace` package 车道下的隔离 `NOTES_DATA_DIR` 新建/编辑/保存/搜索/重开、只读坏写保旧、Phase-1 旧树升级可读与双实例隔离，以及 `AUTO_UI_ENGINE=vm` 拒绝回退。

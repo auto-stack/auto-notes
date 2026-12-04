@@ -368,7 +368,7 @@ fn ensure_schema(db SqliteDb) {
 
 /// 打开门：数据目录/库文件在位（repository.data_dir() 已兜底 mkdir）。
 fn open_ok() str {
-    if fs.exists(repository.db_path()) == false {
+    if repository.fs_exists(repository.db_path()) == false {
         return "storage_unwritable"
     }
     return ""
@@ -398,7 +398,7 @@ fn note_param_to_nid(raw str) str {
 /// 材料）。成功后 objects/<sha256> 完整在位（并发同内容写入竞争无害：
 /// 字节全等末写者胜）。发布后以 size+hash 双核（不冒认完整——A-03）。
 pub fn publish_object(incoming str) str {
-    if fs.exists(incoming) == false {
+    if repository.fs_exists(incoming) == false {
         return "incoming material missing (unexpected recovery state)"
     }
     var size int = fs.file_size(incoming)
@@ -407,7 +407,7 @@ pub fn publish_object(incoming str) str {
     }
     var sha str = hash.file_sha256(incoming)
     var obj str = objects_dir() + "/" + sha
-    if fs.exists(obj) == false {
+    if repository.fs_exists(obj) == false {
         var cp bool = fs.copy_recursive(incoming, obj)
         if cp == false {
             return "object publish failed"
@@ -680,7 +680,7 @@ pub fn upload_attach(req UploadRequest) ~UploadReceipt {
     var assets_json str = "[" + asset_envelope("", nid_str, name, size, sha, mime, source, "", 0) + "]"
     var res str = attach_commit_tx(rid, nid_str, manifest, assets_json)
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb == false {
         var code str = json.as_string(json.get(okv, "err_code"))
         var detail str = json.as_string(json.get(okv, "err_detail"))
@@ -729,7 +729,7 @@ pub fn import_attach(operation_id str, note_id str, path str, name str, kind_dec
     if verr != "" {
         return err_envelope("invalid_request", verr)
     }
-    if fs.exists(path) == false {
+    if repository.fs_exists(path) == false {
         return err_envelope("invalid_request", "missing_file: source path does not exist")
     }
     if fs.is_dir(path) {
@@ -771,7 +771,7 @@ pub fn import_attach(operation_id str, note_id str, path str, name str, kind_dec
     var assets_json str = "[" + asset_envelope("", nid_str, disp_name, size, sha, mime_face, source_face, "", 0) + "]"
     var res str = attach_commit_tx(rid, nid_str, manifest, assets_json)
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb {
         fs.delete(incoming)
     }
@@ -1031,7 +1031,7 @@ pub fn clip_import(operation_id str, note_id str, entries_json str, producer str
                 if e_mime == "" {
                     e_mime = "application/octet-stream"
                 }
-                if fs.exists(path_src) == false {
+                if repository.fs_exists(path_src) == false {
                     cleanup_incoming_parts(rid_of(operation_id), i + 1)
                     return err_envelope("invalid_request", "missing_file: entry path does not exist")
                 }
@@ -1123,7 +1123,7 @@ pub fn clip_import(operation_id str, note_id str, entries_json str, producer str
     var manifest str = attach_manifest(nid_str, "file", "clipboard-bin", manifest_src)
     var res str = attach_commit_tx(rid_of(operation_id), nid_str, manifest, out)
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb == false {
         var code str = json.as_string(json.get(okv, "err_code"))
         if code == "invalid_request" {
@@ -1199,7 +1199,7 @@ pub fn finalize_upload(operation_id str, note_id_raw str, name str, mime str, ki
     var assets_json str = "[" + asset_envelope("", nid_str, name, size, sha, mime, source, "", 0) + "]"
     var res str = attach_commit_tx(rid, nid_str, manifest, assets_json)
     var okv = json.parse(res)
-    var okb bool = json.get(okv, "ok") == true
+    var okb bool = json.as_bool(json.get(okv, "ok"))
     if okb {
         fs.delete(incoming)
     }
