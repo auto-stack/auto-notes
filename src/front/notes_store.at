@@ -45,8 +45,9 @@
 //      rid；revision 冲突时按服务器内容裁决旧提交是否落地，落地则采用其
 //      revision 重试新意图，保留新草稿（不再沿用陈旧 revision 卡死）。
 
-use back.api: list_notes, create_note, update_note_r, get_note_r, delete_note, toggle_pin_result, update_tags_result, search_notes, next_request_id, fp_draft_put, fp_draft_get, fp_draft_delete, fp_draft_put_note, fp_draft_get_note, fp_draft_delete_note, fp_source_of_note, asset_list
+use back.api: list_notes, create_note, update_note_r, get_note_r, delete_note, toggle_pin_result, update_tags_result, search_notes, next_request_id, fp_draft_put, fp_draft_get, fp_draft_delete, fp_draft_put_note, fp_draft_get_note, fp_draft_delete_note, fp_source_of_note, asset_list, fp_todo_query, fp_todo_create, fp_todo_link, fp_todo_set_done, fp_todo_open_target
 use components.fp_host: fp_state_next, fp_draft_key, fp_open_source_payload
+use workitemsfp.fp_work_items_panel: FpWorkItemRow
 
 store NotesStore {
     model {
@@ -218,6 +219,18 @@ store NotesStore {
         var card_sort_title bool = false
         var card_assets []Asset = []
         var card_recent []int = []
+
+        // ── TODO-006：Work Items FeaturePack 嵌入面板状态 ──────────────────
+        var wi_panel_open bool = false
+        var wi_loading bool = false
+        var wi_scope str = ""
+        var wi_note_title str = ""
+        var wi_draft_title str = ""
+        var wi_op_id str = ""
+        var wi_error str = ""
+        var wi_open_hint str = ""
+        var wi_items []FpWorkItemRow = []
+        var wi_candidates []FpWorkItemRow = []
     }
 
     msg {
@@ -232,7 +245,8 @@ store NotesStore {
         FpOpenSource,
         ToggleDarkMode, SetMode(str), SetAccent(str), ToggleSettings,
         CardOpened, CardClosed, CardAssetsReload, CardWidthToggled, CardSortToggled,
-        WidgetOpened, WidgetClosed
+        WidgetOpened, WidgetClosed,
+        WiTogglePanel, WiClose, WiDraftEdit(str), WiCreate, WiToggleDone(int), WiLinkExisting(int), WiOpenTodo, WiRetry
     }
 
     on {
@@ -2451,6 +2465,291 @@ store NotesStore {
         .CardSortToggled -> {
             .card_sort_title = !.card_sort_title
             .CardAssetsReload()
+        }
+
+        // ── TODO-006：Work Items FeaturePack 面板事件 ──────────────────
+        .WiTogglePanel -> {
+            if .wi_panel_open {
+                .wi_panel_open = false
+            } else {
+                .wi_panel_open = true
+                .wi_error = ""
+                .wi_open_hint = ""
+                if .draft_id != 0 {
+                    .wi_loading = true
+                    var r = fp_todo_query(.draft_id)
+                    .wi_loading = false
+                    if r.ok {
+                        .wi_scope = r.scope
+                        .wi_note_title = r.note_title
+                        var rows []FpWorkItemRow = []
+                        for it in r.items {
+                            var sl str = "待办"
+                            var dn bool = false
+                            if it.status == "done" {
+                                sl = "已完成"
+                                dn = true
+                            } else if it.status == "doing" {
+                                sl = "进行中"
+                            } else if it.status == "review" {
+                                sl = "待复审"
+                            }
+                            rows.push(FpWorkItemRow {
+                                id: it.id,
+                                id_label: f"#${it.id}",
+                                title: it.title,
+                                status: it.status,
+                                status_label: sl,
+                                rev: it.rev,
+                                is_done: dn,
+                            })
+                        }
+                        .wi_items = rows
+                        var crows []FpWorkItemRow = []
+                        for cit in r.candidates {
+                            crows.push(FpWorkItemRow {
+                                id: cit.id,
+                                id_label: f"#${cit.id}",
+                                title: cit.title,
+                                status: cit.status,
+                                status_label: cit.status,
+                                rev: cit.rev,
+                                is_done: cit.status == "done",
+                            })
+                        }
+                        .wi_candidates = crows
+                    } else {
+                        .wi_error = f"${r.err_code}: ${r.err_detail}"
+                    }
+                }
+            }
+        }
+
+        .WiClose -> {
+            .wi_panel_open = false
+        }
+
+        .WiDraftEdit(v) -> {
+            .wi_draft_title = v
+            .wi_op_id = ""
+        }
+
+        .WiCreate -> {
+            if .draft_id != 0 && .wi_draft_title != "" {
+                .wi_error = ""
+                if .wi_op_id == "" {
+                    .wi_op_id = next_request_id("wi-create")
+                }
+                var att str = next_request_id("att")
+                var cr = fp_todo_create(.draft_id, .wi_draft_title, .wi_op_id, att)
+                if cr.ok {
+                    .wi_draft_title = ""
+                    .wi_op_id = ""
+                    var qr = fp_todo_query(.draft_id)
+                    if qr.ok {
+                        .wi_scope = qr.scope
+                        .wi_note_title = qr.note_title
+                        var rows []FpWorkItemRow = []
+                        for it in qr.items {
+                            var sl str = "待办"
+                            var dn bool = false
+                            if it.status == "done" {
+                                sl = "已完成"
+                                dn = true
+                            } else if it.status == "doing" {
+                                sl = "进行中"
+                            } else if it.status == "review" {
+                                sl = "待复审"
+                            }
+                            rows.push(FpWorkItemRow {
+                                id: it.id,
+                                id_label: f"#${it.id}",
+                                title: it.title,
+                                status: it.status,
+                                status_label: sl,
+                                rev: it.rev,
+                                is_done: dn,
+                            })
+                        }
+                        .wi_items = rows
+                    }
+                } else {
+                    .wi_error = f"${cr.err_code}: ${cr.err_detail}"
+                }
+            }
+        }
+
+        .WiToggleDone(item_id) -> {
+            if .draft_id != 0 {
+                .wi_error = ""
+                var cur_done bool = false
+                var cur_rev int = 0
+                for row in .wi_items {
+                    if row.id == item_id {
+                        cur_done = row.is_done
+                        cur_rev = row.rev
+                    }
+                }
+                var want_done bool = !cur_done
+                var op str = next_request_id("wi-done")
+                var att str = next_request_id("att")
+                var sr = fp_todo_set_done(.draft_id, item_id, want_done, cur_rev, op, att)
+                if sr.ok {
+                    var qr = fp_todo_query(.draft_id)
+                    if qr.ok {
+                        var rows []FpWorkItemRow = []
+                        for it in qr.items {
+                            var sl str = "待办"
+                            var dn bool = false
+                            if it.status == "done" {
+                                sl = "已完成"
+                                dn = true
+                            } else if it.status == "doing" {
+                                sl = "进行中"
+                            } else if it.status == "review" {
+                                sl = "待复审"
+                            }
+                            rows.push(FpWorkItemRow {
+                                id: it.id,
+                                id_label: f"#${it.id}",
+                                title: it.title,
+                                status: it.status,
+                                status_label: sl,
+                                rev: it.rev,
+                                is_done: dn,
+                            })
+                        }
+                        .wi_items = rows
+                    }
+                } else {
+                    .wi_error = f"${sr.err_code}: ${sr.err_detail}"
+                }
+            }
+        }
+
+        .WiLinkExisting(item_id) -> {
+            if .draft_id != 0 {
+                .wi_error = ""
+                var op str = next_request_id("wi-link")
+                var att str = next_request_id("att")
+                var lr = fp_todo_link(.draft_id, item_id, op, att)
+                if lr.ok {
+                    var qr = fp_todo_query(.draft_id)
+                    if qr.ok {
+                        var rows []FpWorkItemRow = []
+                        for it in qr.items {
+                            var sl str = "待办"
+                            var dn bool = false
+                            if it.status == "done" {
+                                sl = "已完成"
+                                dn = true
+                            } else if it.status == "doing" {
+                                sl = "进行中"
+                            } else if it.status == "review" {
+                                sl = "待复审"
+                            }
+                            rows.push(FpWorkItemRow {
+                                id: it.id,
+                                id_label: f"#${it.id}",
+                                title: it.title,
+                                status: it.status,
+                                status_label: sl,
+                                rev: it.rev,
+                                is_done: dn,
+                            })
+                        }
+                        .wi_items = rows
+                        var crows []FpWorkItemRow = []
+                        for cit in qr.candidates {
+                            crows.push(FpWorkItemRow {
+                                id: cit.id,
+                                id_label: f"#${cit.id}",
+                                title: cit.title,
+                                status: cit.status,
+                                status_label: cit.status,
+                                rev: cit.rev,
+                                is_done: cit.status == "done",
+                            })
+                        }
+                        .wi_candidates = crows
+                    }
+                } else {
+                    .wi_error = f"${lr.err_code}: ${lr.err_detail}"
+                }
+            }
+        }
+
+        .WiOpenTodo -> {
+            if .draft_id != 0 {
+                var or = fp_todo_open_target(.draft_id)
+                if or.ok {
+                    .wi_open_hint = f"AutoTodo 已就绪（${or.todo_url}，来源 ${or.scope}）"
+                } else {
+                    .wi_error = f"${or.err_code}: ${or.err_detail}"
+                }
+            }
+        }
+
+        .WiRetry -> {
+            if .draft_id != 0 {
+                .wi_error = ""
+                if .wi_draft_title != "" {
+                    if .wi_op_id == "" {
+                        .wi_op_id = next_request_id("wi-create")
+                    }
+                    var att str = next_request_id("att")
+                    var cr = fp_todo_create(.draft_id, .wi_draft_title, .wi_op_id, att)
+                    if cr.ok {
+                        .wi_draft_title = ""
+                        .wi_op_id = ""
+                    } else {
+                        .wi_error = f"${cr.err_code}: ${cr.err_detail}"
+                    }
+                }
+                var qr = fp_todo_query(.draft_id)
+                if qr.ok {
+                    .wi_scope = qr.scope
+                    .wi_note_title = qr.note_title
+                    var rows []FpWorkItemRow = []
+                    for it in qr.items {
+                        var sl str = "待办"
+                        var dn bool = false
+                        if it.status == "done" {
+                            sl = "已完成"
+                            dn = true
+                        } else if it.status == "doing" {
+                            sl = "进行中"
+                        } else if it.status == "review" {
+                            sl = "待复审"
+                        }
+                        rows.push(FpWorkItemRow {
+                            id: it.id,
+                            id_label: f"#${it.id}",
+                            title: it.title,
+                            status: it.status,
+                            status_label: sl,
+                            rev: it.rev,
+                            is_done: dn,
+                        })
+                    }
+                    .wi_items = rows
+                    var crows []FpWorkItemRow = []
+                    for cit in qr.candidates {
+                        crows.push(FpWorkItemRow {
+                            id: cit.id,
+                            id_label: f"#${cit.id}",
+                            title: cit.title,
+                            status: cit.status,
+                            status_label: cit.status,
+                            rev: cit.rev,
+                            is_done: cit.status == "done",
+                        })
+                    }
+                    .wi_candidates = crows
+                } else if .wi_error == "" {
+                    .wi_error = f"${qr.err_code}: ${qr.err_detail}"
+                }
+            }
         }
     }
 }

@@ -15,6 +15,7 @@ use editor: EditorPanel
 // 使包可解析，本 use 把包内 pub 主题收进收集链；无此行 themes 树不注册，
 // design.theme/follow 宿主候选都会在 C-11 未注册拒绝）。
 use themes.themes: Auto
+use workitemsfp.fp_work_items_panel: FpWorkItemsPanel, FpWorkItemRow
 
 // PLAN-607 style 配方：顶栏按钮两种形态。
 // `w-auto` 必需：VM(iced) 端无显式宽度时按钮按 Fill 参与分配，会把顶栏撑开
@@ -89,7 +90,8 @@ widget App {
           FpOpenSource,
           CardOpened, CardClosed, CardAssetsReload, CardWidthToggled, CardSortToggled,
           CardRecent(int),
-          WidgetOpened, WidgetClosed }
+          WidgetOpened, WidgetClosed,
+          WiTogglePanel, WiClose, WiDraftEdit(str), WiCreate, WiToggleDone(int), WiLinkExisting(int), WiOpenTodo, WiRetry }
 
     model {
         var dark_mode bool = true
@@ -144,6 +146,12 @@ widget App {
                         text "Notes widget" { style: "text-xs" }
                     }
                     button {
+                        onclick: .WiTogglePanel
+                        style: "h-8 w-auto border-0 flex items-center gap-1.5 px-2.5 rounded-md bg-transparent text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                        icon (name: "list-checks", size: 14)
+                        text "行动项" { style: "text-xs" }
+                    }
+                    button {
                         onclick: .NewNote
                         style: primary_btn
                         icon (name: "plus", size: 15)
@@ -178,6 +186,28 @@ widget App {
                             }
                         }
                     }
+                }
+            }
+
+            // ── TODO-006：Work Items FeaturePack 嵌入面板 ─────────────────
+            if .store.wi_panel_open {
+                col {
+                    style: "shrink-0 px-4 py-2 border-t border-border"
+                    FpWorkItemsPanel (scope: .store.wi_scope,
+                                      note_title: .store.wi_note_title,
+                                      draft_title: .store.wi_draft_title,
+                                      items: .store.wi_items,
+                                      candidates: .store.wi_candidates,
+                                      loading: .store.wi_loading,
+                                      error_msg: .store.wi_error,
+                                      open_hint: .store.wi_open_hint,
+                                      on_draft_edit: .WiDraftEdit,
+                                      on_create: .WiCreate,
+                                      on_toggle_done: .WiToggleDone,
+                                      on_link_existing: .WiLinkExisting,
+                                      on_open_todo: .WiOpenTodo,
+                                      on_retry: .WiRetry,
+                                      on_close: .WiClose) {}
                 }
             }
 
@@ -400,5 +430,14 @@ widget App {
         // ── 小组件（NOTES-003 T-01） ────────────────────────────────────
         .WidgetOpened -> { store.WidgetOpened() }
         .WidgetClosed -> { store.WidgetClosed() }
+        // ── TODO-006：Work Items FeaturePack 面板 ───────────────────────
+        .WiTogglePanel -> { store.WiTogglePanel() }
+        .WiClose -> { store.WiClose() }
+        .WiDraftEdit(v) -> { store.WiDraftEdit(v) }
+        .WiCreate -> { store.WiCreate() }
+        .WiToggleDone(id) -> { store.WiToggleDone(id) }
+        .WiLinkExisting(id) -> { store.WiLinkExisting(id) }
+        .WiOpenTodo -> { store.WiOpenTodo() }
+        .WiRetry -> { store.WiRetry() }
     }
 }

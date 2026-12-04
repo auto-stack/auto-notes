@@ -2909,3 +2909,9 @@ pub fn fp_source_of_view(note_id str) str {
     s = s + ",\"source_json\":" + json.encode(raw) + "}"
     return s
 }
+
+/// 按整数 legacy_id 读取笔记完整文档 JSON（TODO-006 work_items_proxy 消费）。
+pub fn repo_get_by_legacy(id int) str {
+    var nid str = nid_of(id)
+    return repo_get(nid)
+}

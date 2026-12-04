@@ -110,6 +110,38 @@ pub type FpSourceView = {
     source_json: str
 }
 
+/// AutoTodo 工作项代理视图（TODO-006 T-03）
+pub type TodoItemView = {
+    id: int
+    kind: str
+    title: str
+    status: str
+    parent_id: int
+    due_date: str
+    sort_order: int
+    source_ref: str
+    notes: str
+    rev: int
+    priority: str
+    board_id: str
+    updated_at: str
+}
+
+/// AutoTodo FeaturePack 代理统一响应
+pub type TodoProxyResult = {
+    ok: bool
+    err_code: str
+    err_detail: str
+    replayed: bool
+    current_rev: int
+    scope: str
+    note_title: str
+    todo_url: str
+    item: TodoItemView
+    items: []TodoItemView
+    candidates: []TodoItemView
+}
+
 // ═══════════════════════════════════════════════════════════
 // API Endpoints
 // ═══════════════════════════════════════════════════════════
@@ -118,7 +150,9 @@ use db
 use p2probe
 use assets
 use auto.time
+use auto.json
 use repository
+use work_items_proxy
 
 /// 附件投影（NOTES-002 T-01）：note_assets 行的类型化读取面。
 pub type AssetView = {
@@ -611,4 +645,120 @@ pub fn entry_ink_save(note_id int, operation_id str, image_path str, image_name 
 #[api(method = "POST", path = "/api/entry/v1/ink/get")]
 pub fn entry_ink_get(note_id int) str {
     return db.entry_ink_get(note_id)
+}
+
+// ═══════════════════════════════════════════════════════════
+// TODO-006：Work Items FeaturePack 代理端点（Notes → AutoTodo）
+// ═══════════════════════════════════════════════════════════
+
+#[api(method = "POST", path = "/api/fp/todo/query")]
+pub fn fp_todo_query(note_id int) TodoProxyResult {
+    var prep_js str = work_items_proxy.wi_prepare("query", note_id, "", 0, false, 0, "", "", true)
+    var prep = json.parse(prep_js)
+    if json.encode(json.get(prep, "ready")) != "true" {
+        return db.todo_proxy_result_of(json.as_string(json.get(prep, "err_json")))
+    }
+    var hurl str = json.as_string(json.get(prep, "health_url"))
+    var hraw str = http.post_bearer(hurl, "{}", "")
+    var hsc int = http.last_status()
+    var herr str = work_items_proxy.wi_check_health(hraw, hsc)
+    if herr != "" {
+        return db.todo_proxy_result_of(herr)
+    }
+    var url str = json.as_string(json.get(prep, "url"))
+    var payload str = json.as_string(json.get(prep, "payload"))
+    var scope str = json.as_string(json.get(prep, "scope"))
+    var note_title str = json.as_string(json.get(prep, "note_title"))
+    var raw str = http.post_bearer(url, payload, "")
+    var sc int = http.last_status()
+    return db.todo_proxy_result_of(work_items_proxy.wi_finish(raw, sc, scope, note_title))
+}
+
+#[api(method = "POST", path = "/api/fp/todo/create")]
+pub fn fp_todo_create(note_id int, title str, operation_id str, attempt_id str) TodoProxyResult {
+    var prep_js str = work_items_proxy.wi_prepare("create", note_id, title, 0, false, 0, operation_id, attempt_id, true)
+    var prep = json.parse(prep_js)
+    if json.encode(json.get(prep, "ready")) != "true" {
+        return db.todo_proxy_result_of(json.as_string(json.get(prep, "err_json")))
+    }
+    var hurl str = json.as_string(json.get(prep, "health_url"))
+    var hraw str = http.post_bearer(hurl, "{}", "")
+    var hsc int = http.last_status()
+    var herr str = work_items_proxy.wi_check_health(hraw, hsc)
+    if herr != "" {
+        return db.todo_proxy_result_of(herr)
+    }
+    var url str = json.as_string(json.get(prep, "url"))
+    var payload str = json.as_string(json.get(prep, "payload"))
+    var scope str = json.as_string(json.get(prep, "scope"))
+    var note_title str = json.as_string(json.get(prep, "note_title"))
+    var raw str = http.post_bearer(url, payload, "")
+    var sc int = http.last_status()
+    return db.todo_proxy_result_of(work_items_proxy.wi_finish(raw, sc, scope, note_title))
+}
+
+#[api(method = "POST", path = "/api/fp/todo/link")]
+pub fn fp_todo_link(note_id int, item_id int, operation_id str, attempt_id str) TodoProxyResult {
+    var prep_js str = work_items_proxy.wi_prepare("link", note_id, "", item_id, false, 0, operation_id, attempt_id, true)
+    var prep = json.parse(prep_js)
+    if json.encode(json.get(prep, "ready")) != "true" {
+        return db.todo_proxy_result_of(json.as_string(json.get(prep, "err_json")))
+    }
+    var hurl str = json.as_string(json.get(prep, "health_url"))
+    var hraw str = http.post_bearer(hurl, "{}", "")
+    var hsc int = http.last_status()
+    var herr str = work_items_proxy.wi_check_health(hraw, hsc)
+    if herr != "" {
+        return db.todo_proxy_result_of(herr)
+    }
+    var url str = json.as_string(json.get(prep, "url"))
+    var payload str = json.as_string(json.get(prep, "payload"))
+    var scope str = json.as_string(json.get(prep, "scope"))
+    var note_title str = json.as_string(json.get(prep, "note_title"))
+    var raw str = http.post_bearer(url, payload, "")
+    var sc int = http.last_status()
+    return db.todo_proxy_result_of(work_items_proxy.wi_finish(raw, sc, scope, note_title))
+}
+
+#[api(method = "POST", path = "/api/fp/todo/set-done")]
+pub fn fp_todo_set_done(note_id int, item_id int, done bool, expected_rev int, operation_id str, attempt_id str) TodoProxyResult {
+    var prep_js str = work_items_proxy.wi_prepare("set_done", note_id, "", item_id, done, expected_rev, operation_id, attempt_id, true)
+    var prep = json.parse(prep_js)
+    if json.encode(json.get(prep, "ready")) != "true" {
+        return db.todo_proxy_result_of(json.as_string(json.get(prep, "err_json")))
+    }
+    var hurl str = json.as_string(json.get(prep, "health_url"))
+    var hraw str = http.post_bearer(hurl, "{}", "")
+    var hsc int = http.last_status()
+    var herr str = work_items_proxy.wi_check_health(hraw, hsc)
+    if herr != "" {
+        return db.todo_proxy_result_of(herr)
+    }
+    var url str = json.as_string(json.get(prep, "url"))
+    var payload str = json.as_string(json.get(prep, "payload"))
+    var scope str = json.as_string(json.get(prep, "scope"))
+    var note_title str = json.as_string(json.get(prep, "note_title"))
+    var raw str = http.post_bearer(url, payload, "")
+    var sc int = http.last_status()
+    return db.todo_proxy_result_of(work_items_proxy.wi_finish(raw, sc, scope, note_title))
+}
+
+#[api(method = "POST", path = "/api/fp/todo/open-target")]
+pub fn fp_todo_open_target(note_id int) TodoProxyResult {
+    var prep_js str = work_items_proxy.wi_prepare("open_target", note_id, "", 0, false, 0, "", "", false)
+    var prep = json.parse(prep_js)
+    if json.encode(json.get(prep, "ready")) != "true" {
+        return db.todo_proxy_result_of(json.as_string(json.get(prep, "err_json")))
+    }
+    var hurl str = json.as_string(json.get(prep, "health_url"))
+    var hraw str = http.post_bearer(hurl, "{}", "")
+    var hsc int = http.last_status()
+    var herr str = work_items_proxy.wi_check_health(hraw, hsc)
+    if herr != "" {
+        return db.todo_proxy_result_of(herr)
+    }
+    var scope str = json.as_string(json.get(prep, "scope"))
+    var note_title str = json.as_string(json.get(prep, "note_title"))
+    var base str = json.as_string(json.get(prep, "base"))
+    return db.todo_proxy_result_of(work_items_proxy.wi_open_ok(scope, note_title, base))
 }

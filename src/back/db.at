@@ -16,6 +16,7 @@ use api: CorruptItem
 use api: FpDraftRow
 use api: FpSourceView
 use api: AssetView
+use api: TodoItemView, TodoProxyResult
 use auto.env
 use auto.http
 
@@ -23,6 +24,7 @@ use assets
 use entry_adapters
 use repository
 use fp_ext: fp_set_tags, fp_search, fp_import, fp_delete_note, fp_restore_note
+use work_items_proxy
 use p2probe
 
 // ═══════════════════════════════════════════════════════════
@@ -805,4 +807,61 @@ pub fn fp_restore(cred str, interface_version str, attempt_id str, note_id str, 
         return g2
     }
     return fp_restore_note(cred, note_id, expected_revision, operation_id)
+}
+
+fn todo_item_view_of(js str) TodoItemView {
+    var it = json.parse(js)
+    var v TodoItemView = TodoItemView {
+        id: json.as_int(json.get(it, "id")),
+        kind: json.as_string(json.get(it, "kind")),
+        title: json.as_string(json.get(it, "title")),
+        status: json.as_string(json.get(it, "status")),
+        parent_id: json.as_int(json.get(it, "parent_id")),
+        due_date: json.as_string(json.get(it, "due_date")),
+        sort_order: json.as_int(json.get(it, "sort_order")),
+        source_ref: json.as_string(json.get(it, "source_ref")),
+        notes: json.as_string(json.get(it, "notes")),
+        rev: json.as_int(json.get(it, "rev")),
+        priority: json.as_string(json.get(it, "priority")),
+        board_id: json.as_string(json.get(it, "board_id")),
+        updated_at: json.as_string(json.get(it, "updated_at")),
+    }
+    return v
+}
+
+pub fn todo_proxy_result_of(js str) TodoProxyResult {
+    var it = json.parse(js)
+    var ok_txt str = json.encode(json.get(it, "ok"))
+    var rep_txt str = json.encode(json.get(it, "replayed"))
+    var item_js str = json.encode(json.get(it, "item"))
+    var items []TodoItemView = []
+    var arr = json.get(it, "items")
+    var n int = json.len(arr)
+    for i in 0..n {
+        var el = json.get_at(arr, i)
+        var eljs str = json.encode(el)
+        items.push(todo_item_view_of(eljs))
+    }
+    var cands []TodoItemView = []
+    var carr = json.get(it, "candidates")
+    var cn int = json.len(carr)
+    for j in 0..cn {
+        var cel = json.get_at(carr, j)
+        var celjs str = json.encode(cel)
+        cands.push(todo_item_view_of(celjs))
+    }
+    var r TodoProxyResult = TodoProxyResult {
+        ok: ok_txt == "true",
+        err_code: json.as_string(json.get(it, "err_code")),
+        err_detail: json.as_string(json.get(it, "err_detail")),
+        replayed: rep_txt == "true",
+        current_rev: json.as_int(json.get(it, "current_rev")),
+        scope: json.as_string(json.get(it, "scope")),
+        note_title: json.as_string(json.get(it, "note_title")),
+        todo_url: json.as_string(json.get(it, "todo_url")),
+        item: todo_item_view_of(item_js),
+        items: items,
+        candidates: cands,
+    }
+    return r
 }
