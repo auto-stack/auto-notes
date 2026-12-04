@@ -1,7 +1,7 @@
 # Spec：AutoNotes 嵌入式行动项面板消费面（TODO-006 SD-02）
 
-> 状态：canonical（由 [TODO-006](../../../auto-todo/docs/plans/archived/006-work-items-featurepack.md) 交付与归档；`auto-todo` 交付 `35104d4eb2d87c05b4ac19f91f3c7e4eaaf43c2e` / 复审 `85c0a98d4aa971795b868b09d937010d62a54cd3`，组件 `workitemsfp 0.1.0`，服务契约 `work-items.fpack/1`）。
-> 更新：2026-12-04 · 关联服务规范：[work-items-featurepack.md](../../../auto-todo/docs/specs/todo/work-items-featurepack.md)。
+> 状态：canonical（由 [TODO-006](../../../../auto-todo/docs/plans/archived/006-work-items-featurepack.md) 交付与归档；`auto-todo` 交付 `35104d4eb2d87c05b4ac19f91f3c7e4eaaf43c2e` / 复审 `85c0a98d4aa971795b868b09d937010d62a54cd3`，组件 `workitemsfp 0.1.0`，服务契约 `work-items.fpack/1`）。
+> 更新：2026-12-04 · 关联服务规范：[work-items-featurepack.md](../../../../auto-todo/docs/specs/todo/work-items-featurepack.md)。
 
 ## 1. 消费接线与受管发现
 
