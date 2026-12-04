@@ -62,3 +62,7 @@ AutoOS 通过 [`apps/auto-notes`](https://github.com/auto-stack/auto-os/tree/mai
 
 
 当前 SDK 的文件写入确认兼容由 [计划 005](docs/plans/archived/005-current-sdk-file-write-confirmation.md) 跟踪，作为 [AutoOS PLAN-054](../auto-os/docs/plans/054-basic-apps-unified-assembly.md) 的具名组合前置。
+
+## Work Items 嵌入面板（TODO-006 接入）
+
+已接入 `auto-todo` 提供的 `workitemsfp 0.1.0` 构建期 UI 包与 `work-items.fpack/1` 受管代理（`/api/fp/todo/*`），支持在笔记内查看、创建、关联、切换完成及打开 AutoTodo 工作台，详见 [work-items-panel.md](docs/specs/notes/work-items-panel.md) 与 [TODO-006 归档计划](../auto-todo/docs/plans/archived/006-work-items-featurepack.md)。
