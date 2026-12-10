@@ -347,12 +347,12 @@ fn launcher_submit(cred str, op str, intent str, text str, src str, nid str, rev
         res = repo_fp_update(cred, nid, rev, text, op)
     }
     var okv = json.parse(res)
-    var okb bool = json.as_bool(json.get(okv, "ok"))
+    var okb bool = (json.as_bool(json.get(okv, "ok")) != 0)
     if okb {
         var rc = json.get(okv, "receipt")
         var r_note str = json.as_string(json.get(rc, "note_id"))
         var r_rev int = json.as_int(json.get(rc, "revision"))
-        var rp bool = json.as_bool(json.get(okv, "replayed"))
+        var rp bool = (json.as_bool(json.get(okv, "replayed")) != 0)
         var rc_json str = json.encode(rc)
         return launcher_receipt_json(op, "committed", r_note, r_rev, "", "", rp, rc_json)
     }
@@ -564,7 +564,7 @@ pub fn source_capture(cred str, producer str, operation_id str, source_json str,
     }
     var res str = repo_fp_capture(cred, operation_id, source_json, text)
     var okv = json.parse(res)
-    var okb bool = json.as_bool(json.get(okv, "ok"))
+    var okb bool = (json.as_bool(json.get(okv, "ok")) != 0)
     if okb == false {
         return res
     }
@@ -582,7 +582,7 @@ pub fn source_capture(cred str, producer str, operation_id str, source_json str,
         var img_mime str = mime_of(attachment_name)
         var ares str = assets_import_for(shot_op, nid_raw, attachment_path, attachment_name, "image", img_mime, "lens")
         var aokv = json.parse(ares)
-        var aokb bool = json.as_bool(json.get(aokv, "ok"))
+        var aokb bool = (json.as_bool(json.get(aokv, "ok")) != 0)
         if aokb == false {
             return ares
         }
@@ -628,7 +628,7 @@ pub fn ink_save(note_id int, operation_id str, image_path str, image_name str, m
     var img_mime str = mime_of(image_name)
     var ires str = assets_import_for(operation_id, nid_s, image_path, image_name, "image", img_mime, "ink")
     var iokv = json.parse(ires)
-    var iokb bool = json.as_bool(json.get(iokv, "ok"))
+    var iokb bool = (json.as_bool(json.get(iokv, "ok")) != 0)
     if iokb == false {
         return ires
     }
@@ -644,7 +644,7 @@ pub fn ink_save(note_id int, operation_id str, image_path str, image_name str, m
     var mres str = assets_import_for(model_op, nid_s, tmp, model_name, "file", "application/json", "ink")
     fs.delete(tmp)
     var mokv = json.parse(mres)
-    var mokb bool = json.as_bool(json.get(mokv, "ok"))
+    var mokb bool = (json.as_bool(json.get(mokv, "ok")) != 0)
     if mokb == false {
         return mres
     }

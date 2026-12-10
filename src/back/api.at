@@ -232,7 +232,7 @@ pub fn asset_upload(req UploadRequest) ~UploadReceipt {
     }
     var res str = assets.finalize_upload(operation_id, note_id_raw, name, mime, kind_declared, source)
     var okv = json.parse(res)
-    var okb bool = json.as_bool(json.get(okv, "ok"))
+    var okb bool = (json.as_bool(json.get(okv, "ok")) != 0)
     if okb {
         return receipt
     }

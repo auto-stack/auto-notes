@@ -1229,7 +1229,7 @@ fn entry_authority_json(eraw str, ejson str) str {
         tags_json = "[]"
     }
     var pin int = 0
-    if json.as_bool(json.get(it, "pinned")) {
+    if (json.as_bool(json.get(it, "pinned")) != 0) {
         pin = 1
     }
     var state str = json.as_string(json.get(it, "state"))
@@ -1250,7 +1250,7 @@ fn entry_authority_json(eraw str, ejson str) str {
         tags_json = json.encode(json.get(e, "tags"))
     }
     var mpv = json.get(e, "pinned")
-    if json.as_bool(mpv) {
+    if (json.as_bool(mpv) != 0) {
         pin = 1
     } else {
         if json.encode(json.get(e, "pinned")) != "null" {
