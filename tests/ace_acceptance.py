@@ -164,12 +164,17 @@ class AutoNotesAceAcceptanceTest(unittest.TestCase):
                 self.assertIsNotNone(ev3)
                 assert ev3 is not None
                 self.assertEqual(ev3.get("engine"), "package")
+                self.assertTrue(
+                    any(
+                        event.get("msg") == "SaveDraft" and event.get("terminal") == "Ok"
+                        for event in ev3.get("package_events", [])
+                    ),
+                    f"SaveDraft did not finish: {ev3.get('package_events')}",
+                )
                 st3 = package_states(ev3)
                 self.assertTrue(
-                    bool(st3.get("st_conflict"))
-                    or bool(st3.get("st_action_error"))
-                    or bool(st3.get("st_dirty")),
-                    f"expected failed write to keep dirty or report error: {st3}",
+                    bool(st3.get("st_conflict")) or bool(st3.get("st_action_error")),
+                    f"expected failed write to report a conflict or error: {st3}",
                 )
             finally:
                 os.chmod(db_path, stat.S_IREAD | stat.S_IWRITE)
