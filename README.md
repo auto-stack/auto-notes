@@ -74,3 +74,5 @@ python tests/ace_acceptance.py -v
 ```
 
 覆盖 `auto-ui-tool --internal-vm-exec-ace` package 车道下的隔离 `NOTES_DATA_DIR` 新建/编辑/保存/搜索/重开、只读坏写保旧、Phase-1 旧树升级可读与双实例隔离，以及 `AUTO_UI_ENGINE=vm` 拒绝回退。
+
+Windows 同源回归使用 `await-click` 和 `await-type` 等待当前界面的命名控件。请使用带这两个脚本动作的受检 `auto-ui-tool`。 [AutoOS PLAN-062](../auto-os/docs/plans/062-linux-native-rqhost-admission.md)

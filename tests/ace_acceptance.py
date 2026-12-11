@@ -104,10 +104,10 @@ class AutoNotesAceAcceptanceTest(unittest.TestCase):
             proc1, ev1 = run_ace_notes(
                 data_dir,
                 script=(
-                    "10:clickmsg:0:NewNote,"
-                    "120:type:0:11:Shopping List,"
-                    "140:type:0:17:Buy milk,"
-                    "160:clickmsg:0:SaveDraft"
+                    "10:await-click:0:NewNote,"
+                    "10:await-type:0:EditTitle:Shopping List,"
+                    "10:await-type:0:EditBody:Buy milk,"
+                    "10:await-click:0:SaveDraft"
                 ),
                 hold_ms=15000,
             )
@@ -132,7 +132,7 @@ class AutoNotesAceAcceptanceTest(unittest.TestCase):
             # 2. Reopen same NOTES_DATA_DIR with 2 instances and search "milk" on instance 0
             proc2, ev2 = run_ace_notes(
                 data_dir,
-                script="40:type:0:5:milk",
+                script="40:await-type:0:SearchChanged:milk",
                 hold_ms=10000,
                 instances=2,
             )
@@ -156,7 +156,7 @@ class AutoNotesAceAcceptanceTest(unittest.TestCase):
             try:
                 proc3, ev3 = run_ace_notes(
                     data_dir,
-                    script="40:type:0:11:CORRUPTED_TITLE,80:clickmsg:0:SaveDraft",
+                    script="40:await-type:0:EditTitle:CORRUPTED_TITLE,40:await-click:0:SaveDraft",
                     hold_ms=10000,
                 )
                 combined3 = proc3.stdout + "\n" + proc3.stderr
