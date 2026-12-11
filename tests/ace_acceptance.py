@@ -84,7 +84,9 @@ def run_ace_notes(
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=240,
+            # Includes strict backend generation and Cargo before the window
+            # starts its separate AUTO_UI_HOLD_MS interaction deadline.
+            timeout=360,
         )
         ev = None
         if ev_path.is_file() and ev_path.stat().st_size > 0:
