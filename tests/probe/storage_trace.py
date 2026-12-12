@@ -246,6 +246,15 @@ def main():
             check(count_init(svc.log) == 0, "R-02-schema-init-skipped-on-restart",
                   f"lines={count_init(svc.log)}")
 
+            def issue_id():
+                url = f"http://127.0.0.1:{svc.port}/api/request-id?prefix=ui-edit"
+                with urllib.request.urlopen(url, timeout=8) as response:
+                    text = response.read().decode().strip()
+                return json.loads(text) if text.startswith('"') else text
+
+            before = issue_id()
+            check(before.startswith("ui-edit-") and before[8:].isdigit(),
+                  "R-03-request-id-before-lock", before)
             # 外部写锁窗口：读路径不得等待写锁
             db = sqlite3.connect(str(data_dir / "inbox.db"), timeout=10, isolation_level=None)
             db.execute("PRAGMA busy_timeout=5000")
@@ -253,6 +262,8 @@ def main():
             db.execute("INSERT INTO notes(note_id, legacy_id) VALUES('n-trace-lock', 999999)")
             held = []
             try:
+                blocked = issue_id()
+                check(blocked == "", "R-03-no-stale-id-under-write-lock", blocked)
                 t_end = time.time() + 4.0
                 while time.time() < t_end:
                     g = svc.http("GET", f"/api/v1/notes/{nid}")
@@ -263,6 +274,10 @@ def main():
             finally:
                 db.execute("ROLLBACK")
                 db.close()
+            after = issue_id()
+            check(after.startswith("ui-edit-") and after[8:].isdigit()
+                  and before[8:].isdigit() and int(after[8:]) == int(before[8:]) + 1,
+                  "R-03-fresh-id-after-retry", (before, after))
             ok_get = all(x[0].get("ok") is True and (x[0].get("doc") or {}).get("note_id") == nid
                          for x in held)
             max_ms = max([x[0].get("__ms", 0) for x in held] + [x[1].get("__ms", 0) for x in held])
