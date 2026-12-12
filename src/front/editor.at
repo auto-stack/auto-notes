@@ -112,7 +112,7 @@ widget EditorPanel() {
                         if .store.conflict {
                             // SD-10：冲突双路径——Save 原样重试（丢响应场景同 rid
                             // 幂等恢复）；「放弃」显式取服务器版本。
-                            text "Conflict: server has a newer version" { style: "text-xs text-destructive" }
+                            text "Save failed. Retry or discard." { style: "text-xs text-destructive" }
                             button {
                                 onclick: .DiscardDraft
                                 style: ghost_btn

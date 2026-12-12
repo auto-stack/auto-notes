@@ -173,7 +173,12 @@ fn empty_result_json() str {
 }
 
 pub fn ui_request_id(prefix str) str {
-    return prefix + "-" + json.encode(next_req_seq())
+    var issued int = next_req_seq()
+    if issued <= 0 {
+        // Keep the draft eligible to request a fresh ID on retry.
+        return ""
+    }
+    return prefix + "-" + json.encode(issued)
 }
 
 /// 自动 request_id 的专用单调序列。绝不可复用笔记 seq 计数器：update 不推进
@@ -186,12 +191,29 @@ fn next_req_seq() int {
         print("storage_error op=next_req_seq phase=open err=storage_unavailable")
         return -1
     }
-    var up int = db.exec("UPDATE meta SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k='req_seq'")
-    if up == 0 {
-        db.exec("INSERT INTO meta(k, v) VALUES('req_seq', '1')")
+    // Hold the writer lock through readback. A busy writer must never
+    // return the preceding request's id, even when its intent differs.
+    var begin int = db.exec("BEGIN IMMEDIATE")
+    if begin < 0 {
+        print("storage_error op=next_req_seq phase=begin err=second_writer")
+        return -1
     }
-    var v str = meta_get_on(db, "req_seq")
-    return parse_int(v)
+    var up int = db.exec("INSERT INTO meta(k, v) VALUES('req_seq', '1') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT)")
+    if up != 1 {
+        db.exec("ROLLBACK")
+        return -1
+    }
+    var issued int = parse_int(meta_get_on(db, "req_seq"))
+    if issued <= 0 {
+        db.exec("ROLLBACK")
+        return -1
+    }
+    var fin int = db.exec("COMMIT")
+    if fin < 0 {
+        db.exec("ROLLBACK")
+        return -1
+    }
+    return issued
 }
 
 pub fn nid_of(id int) str {
