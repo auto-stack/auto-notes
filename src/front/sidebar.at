@@ -61,8 +61,8 @@ widget NavTree(on_toggle_dark_mode: msg, on_set_accent: msg, on_set_mode: msg) {
     }
 
     view {
-        // sidebar_provider 上移包裹外壳 col（独子直返，VM 端零布局介入）。
-        sidebar_provider (class: "w-auto min-h-0 flex") {
+        // 原生布局中 provider 是编辑栏的直接兄弟，须为搜索和笔记列表保留列宽。
+        sidebar_provider (class: "w-80 shrink-0 h-full min-h-0 flex") {
         col {
             style: "w-80 shrink-0 h-full flex flex-col overflow-hidden bg-card border-r border-border"
 
