@@ -62,3 +62,13 @@
 `tests/basic/verify_standalone.py`（`--profile vue|vm` × `--case n01|n04|suite|all`）：
 编排上述准备/隔离启动/用例与失败控制；`vm` profile 在原生门不可用时命名非零
 （无静默跳过）。`tests/standalone-recovery.spec.ts` 为 N-04 Vue 形态驱动。
+
+## Spark ARM64 原生开发（NOTES-009）
+
+在 X11 上，AV 的受检 package 使用进程内 merged 后端。A2R 的多单元 rust-ui 开发包将 API 与仓储编入应用，包的 services 为空。独立的 015-notes HTTP 服务可另行启动，应用保存无需占用它的 17819 端口。
+
+应用和独立服务访问同一资料时必须解析到同一数据根。显式设置 `NOTES_DATA_DIR` 时直接在该目录找 inbox.db。未设置覆盖和 APPDATA 时，Spark 的 XDG 路径为 `$XDG_DATA_HOME/auto-notes/data/inbox.db`。OS 启动器若使用 autoos/notes，需要显式传值。
+
+原生主界面中，NavTree 的 sidebar_provider 和内列保持相同宽度，搜索框与列表和编辑区并排显示。保存失败时保留未保存的正文并提示失败，已落盘版本和成功回执保持原值。恢复写权限后可直接再点 Save。复测应先核重开时的原文，再通过命中、无结果、恢复三种搜索状态核对列表。
+
+[复跑指南](../../guides/spark-notes.md) 覆盖所测独立窗与独立 RQHost，后者用 wgpu 和 1280×800。默认软件小窗和发行环境另验。

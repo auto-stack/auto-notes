@@ -18,6 +18,8 @@
 
 计划/实施/顺序复审在D:/autostack/auto-notes独立clone main，一app一写入者；不以旧apps/015-notes或v0.6-dev作为开发入口，不建junction/symlink。旧草案工作位置条款按最新用户约定替代，本轮保留任务/AC原文。
 
-本轮仅文档准备与push，不实现、不改现实现Spec/旧ledger、不更新OS子模块；独立验收完成后由OS统一计划装配。框架缺项先核验公共能力/实际owner，不等待Blog整份应用计划；Reader的新Readest路线由另会话跟踪。Linux仍等Nix＋COSMIC基础。
+本轮仅文档准备与push，不实现、不改现实现Spec/旧ledger、不更新OS子模块；独立验收完成后由OS统一计划装配。框架缺项先核验公共能力/实际owner，不等待Blog整份应用计划；Reader的新Readest路线由另会话跟踪。
+
+[NOTES-009 的 Spark 验证指南](guides/spark-notes.md)覆盖 Linux ARM64 X11 的四格中文编辑、拒写恢复与重开。Nix 与 COSMIC 发行安装另验。
 
 [运行与测试完整边界](../README.md) · [001最终复审](plans/evidence/001-r9-review-20261029/README.md)

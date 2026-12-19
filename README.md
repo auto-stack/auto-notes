@@ -36,7 +36,9 @@ AutoOS 通过 [`apps/auto-notes`](https://github.com/auto-stack/auto-os/tree/mai
 
 [NOTES-004：独立启动与原生编辑恢复验收](docs/plans/004-standalone-native-editing.md) 双端门已完成（T-01..T-05 全闭合）：复用001仓储/编辑器/正反例，补真实原生编辑、失败保稿、退出重开与下一次保存。既有测试入口全部复用；只用隔离数据/本次进程；不清共享target或终止用户实例。
 
-[路线图](docs/roadmap-v0.6.md) · [现实现规范](docs/specs/notes/durable-inbox.md)。开发与顺序复审在D:/autostack/auto-notes独立clone main，一app一写入者；不在OS组合子模块开发，不建junction/symlink。各app独立验收后由统一OS计划装配，Linux仍WAIT_DISTRO_M1。
+[路线图](docs/roadmap-v0.6.md) · [现实现规范](docs/specs/notes/durable-inbox.md)。开发与顺序复审在D:/autostack/auto-notes独立clone main，一app一写入者；不在OS组合子模块开发，不建junction/symlink。各 app 独立验收后由统一 OS 计划装配。
+
+[NOTES-009 的 Spark 验证指南](docs/guides/spark-notes.md)覆盖 ARM64 X11 开发配置下的 AV、A2R 独立窗和 RQ。Linux 发行安装另验。
 
 002快速卡片/多媒体/剪贴板接收、003入口/知识交接保留drafting/r2原文，004不等待它们。旧草案中的apps/015-notes、v0.6-dev及自动升级OSpin工作条款由现行独立clone/统一集成安排替代，继续维护时再修订。当前原生/普通dev引擎路径由004验证，不把Blog历史问题直接当本app故障。
 

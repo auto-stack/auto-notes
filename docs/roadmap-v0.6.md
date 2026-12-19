@@ -7,7 +7,8 @@
 | 基础 | [001首轮能力](plans/archived/001-durable-inbox.md) | 001可靠Inbox已交付归档。原VM当轮boot限制已由004在当前工具链补齐（原生首启+全套件通过）。 |
 | 当前优先 | [NOTES-004：独立启动与原生编辑恢复验收](plans/004-standalone-native-editing.md) | 双端门已完成：原生首启+autotest 19/19+r7反例11/11；Vue 31/31+battery+scratch 全绿；双端强杀重启下一次保存。execution_done，待独立复审归档。 |
 | 之后 | AutoOS统一装配 | 另立统一OS计划，接收各app单独验证/推送的精确提交；本轮不改pin |
-| 之后 | Linux支持 | WAIT_DISTRO_M1，等Nix＋COSMIC发行版基础；不阻塞本app本机任务 |
+| Spark 开发 | [NOTES-009 原生 Notes](guides/spark-notes.md) | 2026-12-20 验证 ARM64 X11 四格中文编辑、拒写保旧保稿、重试和重开。RQ 使用 wgpu、1280×800。 |
+| 之后 | Linux 发行 | Nix 与 COSMIC 的安装、采用和回退由对应目标独立验收。 |
 
 复用001仓储/编辑器/正反例，补真实原生编辑、失败保稿、退出重开与下一次保存；004不等002/003。
 
