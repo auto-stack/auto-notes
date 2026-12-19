@@ -1,12 +1,12 @@
 ---
 plan_id: NOTES-009
-status: reviewed
+status: archived
 feature_name: M3.5 S2e Spark 原生 Notes 中文编辑、拒写恢复和重启
 author: [Codex]
 created_at: 2026-12-20
 updated_at: 2026-12-20
 plan_revision: 1
-current_step: 6
+current_step: 7
 total_steps: 7
 base_branch: main
 base_commit: 70cc02828ca74af1d766de7926e2365cb973ef29
@@ -79,7 +79,7 @@ Spark Linux AArch64 GNU、Xorg、受检 AV、受检 A2R、Iced、独立 RQHost�
 - [x] T-04 work · 接 T-02～03，获准空档逐格真窗、输入与退出，V-03，AC-03。
 - [x] T-05 work · 接 T-01～04，指南、冻结验证和三方交接，V-04，AC-04。
 - [x] T-06 review · 接 T-05，独立复核、遗漏和健康检查，AC-01～04。
-- [ ] T-07 merge · 接 T-06，沉淀、归档、清理和核对，AC-05。
+- [x] T-07 merge · 接 T-06，沉淀、归档、清理和核对，AC-05。
 
 ## 9. 复审记录
 
@@ -109,7 +109,7 @@ Spark Linux AArch64 GNU、Xorg、受检 AV、受检 A2R、Iced、独立 RQHost�
 
 ### 2026-12-20 · work · T-03 · V-02/04
 
-实现 46658d9cb8ba9b89ce302b510a3ce97be22d91a0，见[复跑指南](../guides/spark-notes.md)。产品 .at、默认端口和协议未改。以下均为合成单笔记。A=初稿：青山。B=第二稿：青山与绿水。C=第三稿：树影・溪流 '甲' 加 LF 与“重开后读回。”。自动化下生成编辑器和 HTTP 创建动作不同，各自独立断言修订。均用非 root，去除本人新建的 DB 和父目录写权限，finally 恢复，无全局停进程。独立读取 SQLite，核 quick_check、notes、requests 的 request_id、note_id、kind、rev、doc_json 和唯一数据库。
+实现 46658d9cb8ba9b89ce302b510a3ce97be22d91a0，见[复跑指南](../../guides/spark-notes.md)。产品 .at、默认端口和协议未改。以下均为合成单笔记。A=初稿：青山。B=第二稿：青山与绿水。C=第三稿：树影・溪流 '甲' 加 LF 与“重开后读回。”。自动化下生成编辑器和 HTTP 创建动作不同，各自独立断言修订。均用非 root，去除本人新建的 DB 和父目录写权限，finally 恢复，无全局停进程。独立读取 SQLite，核 quick_check、notes、requests 的 request_id、note_id、kind、rev、doc_json 和唯一数据库。
 
 - HTTP。服务以 A 创建为修订 1，Todo 仅用占用但未监听的回环地址，合成凭据，query 得 service_unreachable，主路径仍正常。预先发 ui-edit-1，B 返回 storage_unwritable，无成功回执，旧行与历史不变。恢复后以原请求重试得修订 2，完全重放得 replayed，异文同号返回 request_conflict。ui-edit-2 提交 C 得 3。重启服务后以 ID 和搜索溪流分别读回。独立 multipart 上传中文名图片，拒绝 bad/name，跨代 list、asset_attach 回执与 raw 原字节相同。首测 s1 0.469s 因把独立附件回执算作正文提交而误拒，分别核两类后 s2/s3 0.457/0.451s 通过。额外 P/lock.py 用第二个 SQLite 连接真实 BEGIN IMMEDIATE，5.008587s 后 second_writer，旧行与回执不变。ROLLBACK 后同请求重试、重放、重启验证单次更新，整项 5.253s，rc0。
 - 合并服务。以同版 auto_web::api_gen::prepare_merged_backend 生成并经 auto_ui_runtime::native_proxy 注册。HTTP 与 merged 工作区独立。初次沿用 HTTP 锁因新增直接 tower 依赖触发装配变化拒绝，77.397s，未进入请求。核对 lock 差异只有此项，保留新锁 7c57f1fdf79401af775cd66b2b6a843f14b2eb3c4f383f1029abefe437d67913 重放，workspace_lock 从 519eb077 变 106b5b6。两代 verified cdylib SHA256 bc3703bf220ae6f0ad4e42c46a29d6d23402993a38c27d83a1784107e28ab02f。P/merged_check.py 接 P/prepare.rs，独立进程 3850375 → 3855601 分别注册到同 API 并 open_checked_file_session，核 base_url 端口为 0。native_json_for_tests 发真实 GET/POST/PUT，健康、显式目录、Todo、输入 A/B/C、拒写、重试、重复、冲突、重启搜索和磁盘同 HTTP 判据，附件另走 HTTP。准备 75.665499/149.893684s（第二代含等待生成锁约 75s），请求 0.131813/0.004379s，总 225.765s，rc0。
@@ -185,7 +185,7 @@ P/final.sh f1 仅顺序调用指南命令与 rustfmt，已核测试源码与上�
 
 P/final.sh f2 顺序执行上表 5 个反控和 4 个 CLI，9/9，排除 0，rustfmt rc0，整段 2.426s。发现 0.031852s，单测按上表列名顺序分别 0.000168/0.000069/0.000051/0.000034/0.000215s，执行共 0.000631s，命令 0.067s。服务覆盖 58731 → 33267 用 0.414285s（命令 0.465s），XDG 46985 → 36331 用 0.437480s（0.492s）。编辑器覆盖 4050443 → 4050444 用 0.649100s（0.693s），XDG 4050493 → 4050494 用 0.648433s（0.696s）。含子进程、回收与数据核对，格式 0.013s。新增日常用例无内置构建。旧生产入口的实机人工集成时长另见 T-04。
 
-**交接更新，取代先前待窗状态。** S5b 在 Spark 本地可按 d3085c8、T-01 固定依赖和[指南](../guides/spark-notes.md)重建。使用手工制备的 dev 服务与实包，不分发 P。四格通过仅限所列配置，S5b 另核上列未验项。W3a UI-278 与 W3b OS-102 分别按上表复验，新增核对 sidebar_provider 列宽、搜索正负控与显式 RQ 尺寸。OS pin 未采用本次产品修复，复用旧 pin 必须披露差异。回退 70cc028 和上一组依赖会恢复左栏问题。Windows、Aunix 均未验，未改发行入选与 OS 装配，未推送。
+**交接更新，取代先前待窗状态。** S5b 在 Spark 本地可按 d3085c8、T-01 固定依赖和[指南](../../guides/spark-notes.md)重建。使用手工制备的 dev 服务与实包，不分发 P。四格通过仅限所列配置，S5b 另核上列未验项。W3a UI-278 与 W3b OS-102 分别按上表复验，新增核对 sidebar_provider 列宽、搜索正负控与显式 RQ 尺寸。OS pin 未采用本次产品修复，复用旧 pin 必须披露差异。回退 70cc028 和上一组依赖会恢复左栏问题。Windows、Aunix 均未验，未改发行入选与 OS 装配，未推送。
 
 **拟沉淀。** 无公共契约增删，仅恢复既有搜索布局，spec 元数据维持空集。merge 在 docs/specs/notes/standalone-runtime.md 追加当前 Spark 开发入口、原生布局和数据落点说明，docs/roadmap-v0.6.md 单列 Spark 结果与发行边界，修正指南及计划归档互链，语言仓 docs/design/strategy/v06-m35-delivery-roadmap.md 只回填 S2e 指针、进度与对应统计。原始合同 0902cc7 的 §1 至 §9 标题（含），将任务勾选归一为空框后 SHA256 8e9c53763d27ba3bc18f9c291be261f549750e159b1c3d45d802138fdf594f3b。未改变批准范围。
 
@@ -193,7 +193,13 @@ stage: work · NOTES-009 r1 · outcome: pass · next: final review。AC-01～04 
 
 ### 2026-12-20 · stage: review · review_scope: final · outcome: pass
 
-NOTES-009 r1，AC-01～04。独立上下文 notes009_review 只读复核 main 74bb8567fdb8504c1b6370328426a04e22385ea8，合同 8e9c5376，复核实图、实库、反控及拟沉淀。详见[正式复审](../reviews/plan-009.md)。本回执提交仅文档。next: merge，AC-05。
+NOTES-009 r1，AC-01～04。独立上下文 notes009_review 只读复核 main 74bb8567fdb8504c1b6370328426a04e22385ea8，合同 8e9c5376，复核实图、实库、反控及拟沉淀。详见[正式复审](../../reviews/plan-009.md)。本回执提交仅文档。next: merge，AC-05。
+
+### 2026-12-20 · stage: merge · T-07 · AC-05
+
+- prepared / landed。独立 main 按 auto-os §2.1 顺序提交。产品 d3085c8、测试 46658d9 已在 74bb8567fdb8504c1b6370328426a04e22385ea8，复审 5641f3100120be25b9b74da110bb93fbf3511f0f 仅文档。无临时分支、变基或待合工作树。核 HEAD 祖先、src、tests、vendor、pac 和锁未变。复用同一冻结输入的 f2 与八代真窗，独立重放见复审。补核四格首稿、失败、重试图的错误区域，拒写才出现红色，最后一稿与重开正文像素相同，0.854s。
+- canonical_verified。[原生运行说明](../../specs/notes/standalone-runtime.md)与[产品路线图](../../roadmap-v0.6.md)已落 efe35b26b7ae5c75f43e8852c34a9779f704f0e3。Git 内容 SHA256 分别 ee5be617c58fdaef48e929cbacc84e1432d49eba27f5a8398f022931f3aa4700、9f62b924f2858a11da8b911affb0ecb9a83944bc07092776e37ea966455eaaae。仅补现状和复测边界，未改共享协议。
+- archived。按本仓 archived 路径归档，更新指南和正式复审链接，见[交付报告](../../reports/plan-009.md)。清理与联合路线回执随后补记。
 
 ## 10. 待澄清事项
 

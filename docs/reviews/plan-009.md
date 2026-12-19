@@ -4,7 +4,7 @@
 
 ## 冻结范围
 
-- [计划 §9](../plans/009-m35-spark-notes.md) 的 AC-01～04。唯一工作位 /home/zpm/autostack/auto-notes，独立 main，基线 70cc02828ca74af1d766de7926e2365cb973ef29，reviewed_commit 为 74bb8567fdb8504c1b6370328426a04e22385ea8，首尾干净。产品修复 d3085c8，测试 46658d9。0902cc7 与冻结版的 §1 至 §9 标题归一勾选后 SHA256 均为 8e9c53763d27ba3bc18f9c291be261f549750e159b1c3d45d802138fdf594f3b。
+- [计划 §9](../plans/archived/009-m35-spark-notes.md) 的 AC-01～04。唯一工作位 /home/zpm/autostack/auto-notes，独立 main，基线 70cc02828ca74af1d766de7926e2365cb973ef29，reviewed_commit 为 74bb8567fdb8504c1b6370328426a04e22385ea8，首尾干净。产品修复 d3085c8，测试 46658d9。0902cc7 与冻结版的 §1 至 §9 标题归一勾选后 SHA256 均为 8e9c53763d27ba3bc18f9c291be261f549750e159b1c3d45d802138fdf594f3b。
 - 采用计划 T-01 的 UI c2234fef、Lang 6fa63e21、Man 664b9adc、Web 10db1317、Down 48cd962f、Todo 6333ada 和原锁。Spark Linux AArch64 GNU，Rust dev，Xorg，RQ 指定 wgpu、1280×800。复审绑定 T-04 新输入 9e7d9a39、Rust 04a52354、ELF 6a9ba497、清单 52ec5355 和外部回执 7c14d7ab。独立服务为 23742390，生成编辑器为 7646ca93。
 
 ## 逐项核验
