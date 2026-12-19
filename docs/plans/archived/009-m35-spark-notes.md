@@ -199,7 +199,12 @@ NOTES-009 r1，AC-01～04。独立上下文 notes009_review 只读复核 main 74
 
 - prepared / landed。独立 main 按 auto-os §2.1 顺序提交。产品 d3085c8、测试 46658d9 已在 74bb8567fdb8504c1b6370328426a04e22385ea8，复审 5641f3100120be25b9b74da110bb93fbf3511f0f 仅文档。无临时分支、变基或待合工作树。核 HEAD 祖先、src、tests、vendor、pac 和锁未变。复用同一冻结输入的 f2 与八代真窗，独立重放见复审。补核四格首稿、失败、重试图的错误区域，拒写才出现红色，最后一稿与重开正文像素相同，0.854s。
 - canonical_verified。[原生运行说明](../../specs/notes/standalone-runtime.md)与[产品路线图](../../roadmap-v0.6.md)已落 efe35b26b7ae5c75f43e8852c34a9779f704f0e3。Git 内容 SHA256 分别 ee5be617c58fdaef48e929cbacc84e1432d49eba27f5a8398f022931f3aa4700、9f62b924f2858a11da8b911affb0ecb9a83944bc07092776e37ea966455eaaae。仅补现状和复测边界，未改共享协议。
-- archived。按本仓 archived 路径归档，更新指南和正式复审链接，见[交付报告](../../reports/plan-009.md)。清理与联合路线回执随后补记。
+- archived。按本仓 archived 路径归档，更新指南和正式复审链接，见[交付报告](../../reports/plan-009.md)。归档提交 12f56c8cf5c96fc3c11b2f4427de257b3e585f26。
+
+- 联合路线。仅在 auto-lang 的 docs/design/strategy/v06-m35-delivery-roadmap.md 主检出簿记 S2e，28c99b70834e03ebb135ea23a2bbc1eb55da29fb。归档、报告与指南三链有效，当时表内归档及未归档计数 33/7。无语言仓计划、代码、批量或框架专树。未改变其他交付单元。
+- cleaned。确认所有计划专用输出均在 P。逐项核对 src 和 first-lang、host/native/back-cache、http/merged、gen/guide/probe/editor、两版 candidate、v2、开发调用器与生成日志、服务和编辑器各轮数据及测试输出、live 下的 Python 依赖、启动状态、图像、附件和合成 HOME、各代 x 开头的运行目录、无显示入口与媒体临时件。未建跨盘、系统安装或另存副本。共享 Cargo 包缓存、独立 Git clone 和组合检出均未清理。复核同 UID 可见 cwd、exe、fd、maps 无占用，/proc/net/unix 无监听或连接。没有嵌套挂载或符号链接，265 个多链接 inode 的所有名字均在 P。只恢复两套只读开发包目录的 owner 写权限，清除本案 113767 个普通文件、21127 个子目录及 10 个无监听 socket 节点。文件按路径计 40805475440 字节，按 inode 去重 36834449523 字节，文件分配块计 37096038400 字节。删除用时 3.06723s，P 和空父目录均消失。.retention/policy.json 本条从 scopes 移入 deleted，无持有。未移除任何 Git 工作树或分支。
+
+stage: merge · NOTES-009 r1 · outcome: pass · AC-05 完成。7/7。仅本地提交，未推送或发布，未改 gitlink。复测从固定输入重建。
 
 ## 10. 待澄清事项
 
