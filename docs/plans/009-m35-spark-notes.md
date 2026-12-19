@@ -6,7 +6,7 @@ author: [Codex]
 created_at: 2026-12-20
 updated_at: 2026-12-20
 plan_revision: 1
-current_step: 1
+current_step: 3
 total_steps: 7
 base_branch: main
 base_commit: 70cc02828ca74af1d766de7926e2365cb973ef29
@@ -74,8 +74,8 @@ Spark Linux AArch64 GNU、Xorg、受检 AV、受检 A2R、Iced、独立 RQHost�
 ## 8. 执行步骤
 
 - [x] T-01 work · /home/zpm/autostack/auto-notes main。登记 P，核 pac、依赖和真实调用，V-01，AC-01。
-- [ ] T-02 work · 接 T-01，制备双轨、核真服务与错件拒绝，V-01～02，AC-01。
-- [ ] T-03 work · 接 T-01～02，新建 tests/basic 专项，核数据、失败、重试、附件与反控，V-02/04，AC-02。
+- [x] T-02 work · 接 T-01，制备双轨、核真服务与错件拒绝，V-01～02，AC-01。
+- [x] T-03 work · 接 T-01～02，新建 tests/basic 专项，核数据、失败、重试、附件与反控，V-02/04，AC-02。
 - [ ] T-04 work · 接 T-02～03，获准空档逐格真窗、输入与退出，V-03，AC-03。
 - [ ] T-05 work · 接 T-01～04，指南、冻结验证和三方交接，V-04，AC-04。
 - [ ] T-06 review · 接 T-05，独立复核、遗漏和健康检查，AC-01～04。
@@ -101,6 +101,59 @@ Spark Linux AArch64 GNU、Xorg、受检 AV、受检 A2R、Iced、独立 RQHost�
 - HTTP 生成使用 auto_web::generate_api(project, "rust")，未启用宽松装配，非 scaffold，65 端点。临时调用器初次同时匹配两份 rlib，改取 UI 构建的 59366b38 后原生链接搜索路径过长，缩到含静态库的目录。第一次生成缺 AUTO_GENERATED_TARGET_ROOT 实存目录，建 P/back-cache 后成功 74.133s。全新离线锁遇到 serde 撤回，Web 锁遇 pin-project-lite 缓存不全，改以 UI 原锁为起点，锁定后补下载 axum 0.7.9、axum-core 0.4.5、matchit 0.7.3、tower-http 0.5.2。http/Cargo.lock cd4e7f6ba2b2cb51928643d7525a637751ef7d6ceabe20e5280fc8a2bf244ecb。生成目录 cargo build --locked --offline -p auto-notes-f752a0cf-back，dev 49.119s，实际服务器 SHA256 2374239048f56aff9395c5ed895383ffeb506872b33d63f12cdbb347f7444831。只在 P，未安装或替换 daemon。
 - S2e 现场和独立检查待续。未申请路标完成，不推送。
 
+### 2026-12-20 · work · T-02 · V-01
+
+1. 开发包。Cargo JSON 中唯一 bin 是 fresh=false 的 autonix-notes，AArch64 PIE，解释器 /lib/ld-linux-aarch64.so.1。原 ELF 与只读包入口 SHA256 均为 2f1bafae3e9c2bca64a997eb800b5dd16cf94e52076c728ccddba0c4b91b9436。candidate/notes/package-manifest.json fe9f0e7499bbedf9fb5748fef1d11447d2caf7215537abffaa83162201e22dfa。外部 notes.release.json 2d87900aaa688098207fb4d037b6bd2b2fde2f4ed570c4e743ee7255c960a68e。包声明两模式、services=[]、engine=a2r。tools 的 package 验证不能推出业务运行。P/pkg.sh 在 dev 工具和 1,168,938,808 字节未剥离 ELF 上 finalize 117.084s、verify 38.560s、independent/rq dry-run 各 38.829/38.790s，均 rc0，spawned=false。x86 目标验 ARM、invalid 模式、全零外部 manifest 摘要分别命中目标/模式/摘要拒绝。整段含制备 312.355s，未拆测各负控耗时。未调用 release 编译。
+2. 缺宿主实包。无显示、单独环境，以 launch-dev 对上述原件请求 rq，命中指定端点 notes9-abs connect ENOENT，退出 1，43.477s。注册原生 themes v0.2.0，digest 前缀 9fa07742dc68，2 族。XDG 默认目录 h/data/auto-notes/data 的 inbox.db 零笔记，完整性 OK。无 TCP 服务要求。
+3. AV 工具。清除 DISPLAY、WAYLAND_DISPLAY、WAYLAND_SOCKET。S/auto-notes 执行 auto run -r av --av-window rq，AutoMan 3881297 → 工具 3881314 → 客户 3881322。avabs.entry 中 sibling_units + back_api，package，merged，src/front/app.at。非预制后端，装配通过 107427ms、就绪 109494ms，包含同组生成锁等待。业务端点采用进程内后端。n9-av-abs connect ENOENT 后启动器 rc1，122.802s，未出现独立窗。ha/dir 是显式 NOTES_DATA_DIR，库零笔记。r 与 ra 下均无 socket。两次只计负控，0 窗。自动选择的 rust-ui 与显式 checked-a2r 的能力差异保留给 UI/S5b，不把窄配置记绿。
+
+### 2026-12-20 · work · T-03 · V-02/04
+
+实现 46658d9cb8ba9b89ce302b510a3ce97be22d91a0，见[复跑指南](../guides/spark-notes.md)。产品 .at、默认端口和协议未改。以下均为合成单笔记。A=初稿：青山。B=第二稿：青山与绿水。C=第三稿：树影・溪流 '甲' 加 LF 与“重开后读回。”。自动化下生成编辑器和 HTTP 创建动作不同，各自独立断言修订。均用非 root，去除本人新建的 DB 和父目录写权限，finally 恢复，无全局停进程。独立读取 SQLite，核 quick_check、notes、requests 的 request_id、note_id、kind、rev、doc_json 和唯一数据库。
+
+- HTTP。服务以 A 创建为修订 1，Todo 仅用占用但未监听的回环地址，合成凭据，query 得 service_unreachable，主路径仍正常。预先发 ui-edit-1，B 返回 storage_unwritable，无成功回执，旧行与历史不变。恢复后以原请求重试得修订 2，完全重放得 replayed，异文同号返回 request_conflict。ui-edit-2 提交 C 得 3。重启服务后以 ID 和搜索溪流分别读回。独立 multipart 上传中文名图片，拒绝 bad/name，跨代 list、asset_attach 回执与 raw 原字节相同。首测 s1 0.469s 因把独立附件回执算作正文提交而误拒，分别核两类后 s2/s3 0.457/0.451s 通过。额外 P/lock.py 用第二个 SQLite 连接真实 BEGIN IMMEDIATE，5.008587s 后 second_writer，旧行与回执不变。ROLLBACK 后同请求重试、重放、重启验证单次更新，整项 5.253s，rc0。
+- 合并服务。以同版 auto_web::api_gen::prepare_merged_backend 生成并经 auto_ui_runtime::native_proxy 注册。HTTP 与 merged 工作区独立。初次沿用 HTTP 锁因新增直接 tower 依赖触发装配变化拒绝，77.397s，未进入请求。核对 lock 差异只有此项，保留新锁 7c57f1fdf79401af775cd66b2b6a843f14b2eb3c4f383f1029abefe437d67913 重放，workspace_lock 从 519eb077 变 106b5b6。两代 verified cdylib SHA256 bc3703bf220ae6f0ad4e42c46a29d6d23402993a38c27d83a1784107e28ab02f。P/merged_check.py 接 P/prepare.rs，独立进程 3850375 → 3855601 分别注册到同 API 并 open_checked_file_session，核 base_url 端口为 0。native_json_for_tests 发真实 GET/POST/PUT，健康、显式目录、Todo、输入 A/B/C、拒写、重试、重复、冲突、重启搜索和磁盘同 HTTP 判据，附件另走 HTTP。准备 75.665499/149.893684s（第二代含等待生成锁约 75s），请求 0.131813/0.004379s，总 225.765s，rc0。
+- 受检 AV 编辑事件。P/av.rs 用同一注册入口、NodeDesktopBridge::load_app 原样源、open、ScriptStep::AwaitAction、step 到 script_settled、evidence、close_session。P/av_check.py 实测 3854753，首次 OBS 108.426093s，动作至 112.272914s，含退出 112.394s。NewNote 空行 1，EditTitle、EditBody A、SaveDraft 后 2。EditBody B 后拒写，失败的 SaveDraft 终态 Ok，package_states 的 st_dirty=true、st_conflict=true、st_draft_body=B、st_draft_revision=2，frames[0].labels 有 Save failed. Retry or discard.，库仍 A 及原 2 份回执。解除后不重输直接 SaveDraft，B 修订 3，Saved。再编 C 到 4。发号受阻时没有挪用旧 ID，此轮回执依次 ui-new-1、ui-edit-2、ui-upd-3、ui-edit-4。P/av_reopen.py 新进程 3878633，初始 103.194052s，SearchChanged 后 104.310555s，总 104.434s，仍同一隔离目录 av1/isolated、同一 n-1、完整 C、4 份回执，st_search=溪流。av_observe.py 复核状态、标签、错误与终态 9/9，删除事件、错误终态、错正文、错修订、丢 dirty、删失败标签六份变异全部拒绝，共 0.057s。以上为 CPU 包会话，未观察窗口或 IME。
+- 生成编辑器。先在 P/probe 对同源 Rust 试接，19.858s 制备、0.208s 运行。持久测试入口 tests/basic/spark_editor.rs 仅在测试中 include 原 gen/src/main.rs，初始化 EditorPanel，经 dispatch_named 走 EditBody 和 SaveDraft。编译 20.727s，bin 为 spark-editor-test，fresh=false，31a7d268ea86e5214fe25402a34e1e49bef53f1aa7c2ad4ab10666ad88bf97c7。A 到 2，失败时 B、dirty、conflict 同 AV，解除后重试 3，再编 4，新进程先直接读回再 SetSearch。XDG 与显式目录各跑两代。e5、e6 初跑 0.688/0.722s，给观察管道增加三秒读超时后下表复验。已有生成源码及上游警告保留，Cargo JSON 警告 primary span 未指向新增 driver。
+- 媒体和输入基础。主题包、Noto Sans CJK SC、IBus libpinyin.xml、/dev/dri/renderD128 及 /dev/snd 节点可见。仅做 GStreamer 1.24.2 无窗口验证，pngdec/videoconvert/audioconvert/fakesink 均可发现。静音三缓冲过 audioconvert → fakesink，0.010s。有效与截断 PNG 到 fakesink 都 rc0，无法区分，改查 RGBA 实际输出分别 ff0000ff 一帧、0 字节无帧，0.014/0.012s。没有声称应用内已显示图片、实际音频输出或硬件加速。
+
+#### 最终独立项运行表
+
+P/final.sh f1 仅顺序调用指南命令与 rustfmt，已核测试源码与上述提交相同。总 2.462s，9/9，跳过 0。编译在前面独立准备，非用例内构建。发现与清理未单测的部分包含在整命令时间。受检启动和实包制备按既有开发入口另计，未计为新增日常快速用例。
+
+|模块/命令|发现、执行和排除|执行含清理 s|整命令 s|
+|---|---|---:|---:|
+|test_spark_notes.EvidenceTests|发现 0.037501s，5/5，0|0.000634|0.082|
+|verify_spark_notes.py override|直启 1/1，0，端口 47003 → 60705|0.431248|0.491|
+|verify_spark_notes.py xdg|直启 1/1，0，端口 53757 → 37389|0.409039|0.458|
+|verify_spark_editor.py override|直启 1/1，0，3892511 → 3892522|0.657881|0.708|
+|verify_spark_editor.py xdg|直启 1/1，0，3892692 → 3892693|0.654948|0.707|
+|rustfmt --edition 2021 --check tests/basic/spark_editor.rs|格式检查通过|未拆|0.015|
+
+五例均为 Python 3.12，前缀 test_spark_notes.EvidenceTests。test_failed_write_must_be_terminal 0.000163s，test_refusal_must_preserve_draft 0.000071s，test_stale_or_duplicate_success 0.000052s，test_wrong_directory 0.000034s，test_wrong_durable_state 0.000218s。四个 CLI 含 setup、检查与退出均 <10s，HTTP 自有进程由测试发 TERM，wait 后 -15 且监听消失，编辑器 EOF 正常退出。权限恢复与错误路径纳入检查。
+
+错峰。真实执行前查全机 ps、pgrep，避让 1404 的 spark_runtime_1404、spark_elf_1391、nextest archive/run、auto-lang 构建与 1405 的 callback_bridge、linux_async 等。首轮 56+18s 等空档。多次独立准备还遇 56s 重查，成功轮轮询读数见 P/wait，含本案内串行及重叠等待，不能相加作墙钟。f1 前单独等 2s。未终止其他进程。原生开发构建和被测程序仅用 P，guide 下为复跑工作区。Cargo 全局缓存仅解析和补依赖，不做跨案清理。
+
+#### 复跑与资源
+
+按指南独立制备 HTTP 生成器和新工作区 P/guide。沿用本案 S 和 host Cargo 缓存，在子目录创建仓外调用器与独立 back-cache，编译生成器 1m13s，制备与重建整段 235.720s，含最后 dev 编译 58.56s。diff -qr 对照 10 个服务源文件一致，Cargo.lock 同上。AArch64 开发 ELF 04988d652860e90d2e1fb3b082b1da0987cd62d2c912860c452546117ebc3c2e。按 readelf -WS 的偏移/长度逐节核算，差异仅见 .note.gnu.build-id、.symtab、.debug_info、.debug_str，.text 同为 4c0e185ee2343bbb2e09509c20433c7160b69d2d0df367ae95ebf59ca9f76ff0。
+
+复跑测试前遇 1404 及其他 ACE 验证，轮询 56s 后重查，再等约 4s。以第二件独立启动 guide-x 和 guide-o，XDG 43607 → 54897（0.418639s，整命令 0.504s）、覆盖 49511 → 56787（0.410489s，整命令 0.472s），两项全过。直接 unittest discover 5/5，执行 0.001s、命令 0.082s。全部体检复核文档链接、五段 Bash 语法、三份 Python AST、driver 与编译输入同字节、记录 PID、两个专用 UDS、输入树无链接，0.165854s。另查可读同 UID 进程 cwd、exe、fd 和 maps 无 P 引用，0.105s，未查其他 UID 或不可读进程。组合 pin 和检出仍为 78d2b4a，git diff 70cc028 -- src pac.at vendor 为空。
+
+材料对账。P 内 src 和 first-lang 镜像、host/native/back-cache、guide、gen、http/merged、probe/editor、candidate、各轮数据目录和本案日志/探针约 35 GiB，状态 executing，保留给真窗复核。归档前按登记逐项确认，收尾才删。没有外部发布目录、额外安装件或 Git 工作树。新验证入口与指南是产品回归材料，原始证据未暂存至 Git。
+
+### 2026-12-20 · work · T-04 等待现场，T-05 预交接
+
+主办 auto-notes，NOTES-009 r1。实际源、锁、可执行件及原始材料见 §9，执行机和构建机均为 Spark ARM64 GNU。T-01～03 完成，AC-01/02 有工作证据，V-03 现场四格 0/4 未执行。受检 CPU 活动、控制事件、无宿主和数据库打开均不抵扣真窗。用户指定等通知，未调用 X11 按键、剪贴板、输入法或截图。保留在途 P 和独立 main，暂不执行复审、合入、归档或清理。
+
+|接手方|版本与验证预期|状态与回退|
+|---|---|---|
+|S5b · Spark 开发|参照 46658d9、UI c2234fef 及上述固定依赖。认 015-notes 对应 notes，分清合并后端和 HTTP 服务。保留独立目录、旧稿、失败时的草稿、下一次编辑和重开。核正确的 Todo 降级与附件|仅无窗口部分已有本地结果。输入、渲染、设备和真实主窗口仍待本案。差异须重验，回退 70cc028 应用和原依赖。|
+|W3a · UI-278 · Windows-native|以 Windows 实际采用的产品 commit、主题和工具为准。验证中文组合输入、两模式、文件权限拒写、重试重开、退出，核 APPDATA 和覆盖，分列原生缩放。Linux 的 /proc、chmod、开发包不能套用|待 Windows 复验。失败保留上一件 Windows 候选，隔离数据。|
+|W3b · OS-102 · Aunix-x64-Wayland|按 OS-100 的 H3 实装来源核同一 Notes 和服务。逐代验菜单/CLI × 两模式，核 XDG_DATA_HOME/autoos/notes 注入、真实输入法、焦点、附件、拒写恢复、搜索与回退，复验包/服务身份与跨代重开|未验。ARM64 包不进入安装，保留前一代已验 x64 候选。|
+
+交接仅在本仓记录，本轮无对外发送。任一产品字节、工具、依赖锁、入口、窗口协议或部署路径改变都要对受影响动作复验。目标端独立签收。本案没有改 B05、发行包、跨端规格或共享协议。
+
 ## 10. 待澄清事项
 
-用户确认无干扰的真窗时段后才用共享键鼠，独立项继续。超出 S2e 的框架协议或产品行为变更另交责任方决策。
+stage: work · NOTES-009 r1 · outcome: blocked · next: T-04。依用户明确指示，等用户通知后再复核解锁、空档和窗口归属。按指南逐格取证，若现场暴露缺陷，留下首败并依责任仓规约修复和重验。超出 S2e 的框架协议或产品行为变更另交责任方决策。
