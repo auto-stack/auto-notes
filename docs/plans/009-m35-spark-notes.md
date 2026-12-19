@@ -1,12 +1,12 @@
 ---
 plan_id: NOTES-009
-status: executing
+status: execution_done
 feature_name: M3.5 S2e Spark 原生 Notes 中文编辑、拒写恢复和重启
 author: [Codex]
 created_at: 2026-12-20
 updated_at: 2026-12-20
 plan_revision: 1
-current_step: 3
+current_step: 5
 total_steps: 7
 base_branch: main
 base_commit: 70cc02828ca74af1d766de7926e2365cb973ef29
@@ -76,8 +76,8 @@ Spark Linux AArch64 GNU、Xorg、受检 AV、受检 A2R、Iced、独立 RQHost�
 - [x] T-01 work · /home/zpm/autostack/auto-notes main。登记 P，核 pac、依赖和真实调用，V-01，AC-01。
 - [x] T-02 work · 接 T-01，制备双轨、核真服务与错件拒绝，V-01～02，AC-01。
 - [x] T-03 work · 接 T-01～02，新建 tests/basic 专项，核数据、失败、重试、附件与反控，V-02/04，AC-02。
-- [ ] T-04 work · 接 T-02～03，获准空档逐格真窗、输入与退出，V-03，AC-03。
-- [ ] T-05 work · 接 T-01～04，指南、冻结验证和三方交接，V-04，AC-04。
+- [x] T-04 work · 接 T-02～03，获准空档逐格真窗、输入与退出，V-03，AC-03。
+- [x] T-05 work · 接 T-01～04，指南、冻结验证和三方交接，V-04，AC-04。
 - [ ] T-06 review · 接 T-05，独立复核、遗漏和健康检查，AC-01～04。
 - [ ] T-07 merge · 接 T-06，沉淀、归档、清理和核对，AC-05。
 
@@ -154,6 +154,43 @@ P/final.sh f1 仅顺序调用指南命令与 rustfmt，已核测试源码与上�
 
 交接仅在本仓记录，本轮无对外发送。任一产品字节、工具、依赖锁、入口、窗口协议或部署路径改变都要对受影响动作复验。目标端独立签收。本案没有改 B05、发行包、跨端规格或共享协议。
 
+### 2026-12-20 · work · T-04 · V-03 · AC-03
+
+用户随后明确“现在可以开窗了”，仅操作本案窗口。Ubuntu 24.04.3 LTS，6.11.0-1014-nvidia，aarch64，页 4096。Xorg 活动解锁会话 9776，XTest 逐键送入当前焦点窗口，IBus libpinyin。按 UI-277 核登录代次、实际进程树、/proc 启动时间和 exe、XID 和 _NET_WM_PID、active 和焦点、RQ 监听者。只取客户区像素。探测早于窗口出现、AV 多线程子进程未枚举完全时，守卫拒绝输入。改查各线程 children 后核实。桌面设置、用户配置和剪贴板未改。
+
+**实测引出的修复。** 基线 A2R 独立窗 c1/c2（108.638/45.686s）能编辑、失败保稿、保存和重开，但左栏缺失。AV 独立窗 a1（116.500s）同现。原 `sidebar_provider` 作为编辑区的并排兄弟使用 w-auto，内列的 w-80 未能为外层留出宽度。产品修复 d3085c8bda38875581ceaae38e82ad98c85ebf81 仅在 src/front/sidebar.at 让 provider 对齐内列宽度、高度和禁止收缩，保留既有消息与数据合同。两轨分别在补丁后重新核实左栏、搜索和主编辑区。以上基线不计入下表。源树 Git 4c91f1619b541d79765f13dc10006b753daedaa9，S/auto-notes 与 P/v2/auto-notes 的 src、pac 和 vendor 同一内容。独立 clone 为唯一写入仓。父仓 gitlink 和只读检出仍是 78d2b4a77a9a604708bd6cd4eeda03ebf69538b2。
+
+**受检应用。** V-01 复核。P/v2 以相同工具和锁 emit，28/28 源清单仅 sidebar.at 改为 a07351e1700817b2c371630dbc10e69d8a25971c13142b264d115b4835fa8799。source 9e7d9a398d1e9b28718814f80997f6d88e533dc20badb6c34b9674b041030d63，生成 Rust 04a523549e9327228b10f83644b264def2bc7e15fb4f5b6ed8e182a2fd8b3845。按指南制备，本次将应用的 cargo build 换为 cargo rustc 同参数加 `-- -C strip=debuginfo`，保留 dev，减小真窗逐次校验体积。emit 31.779s、编译 30.250s、finalize 16.264s、verify 6.678s，均 rc0。AArch64 ELF 与只读包同为 6a9ba49730cb40d2e379dcfc1f9370d4daa059eec016733bbad0b3c06886917f，manifest 52ec53558c87aa095c4876d8c78bf9f4de8f5f1aafd266fcbda1f0bf8cf8a2ec，外部 release 7c14d7abb50a2c212133d1ed644197ec2bdc20dab74bdb24c03a74efa0b0f5f9。readelf 动态依赖 libssl.so.3、libcrypto.so.3、libgcc_s.so.1、libm.so.6、libc.so.6、ld-linux-aarch64.so.1。AV 每代均从 S/auto-notes 原样入口确认 package、merged、assembly_verified、library_verified 和 completed，后端 ready 各 80.310/80.436/80.349/80.721s（i1/i2/q1/q2，已经包含在表中）。
+
+**窗口试跑。** d1 使用原 RQHost 默认软件路径 tiny-skia，480×320 空间不足，调至 1280×800 后在输入焦点切换中观察到首字母 z 直入和 z中文，仅建空行，133.426s 后正常关窗，不计通过。改用现有开发配置，RQ 客户和宿主均指定 `ICED_BACKEND=wgpu AUTO_VM_WINDOW=1280x800`，等焦点稳定后输入。两项条件都变更，未单独归因。四格实际均为 X11，2560×1600，NVIDIA Tegra NVIDIA GB10、Vulkan、wgpu present。q1 首拍尚未绘制，首次点击 Save 后过早读库仍为 1，等 Saved 后复核为 2，未连点。
+
+**最终真窗台账。** 每行各两代，时长为启动至退出墙钟，含应用制备、交互、人工核图和等待，不能作为日常用例性能。8 次启动，8 次正常退出，4 次 RQ 宿主正常退出。记录按客户 PID、窗主 PID、XID 绑定，复用的 XID 不能单独标识进程。摘要为拒写和重开两张图 SHA256 的前 16 位。
+
+|格及隔离 HOME（P/live 下）|客户 PID|窗主 PID|XID（十六进制）|时长 s|拒写、重开图|
+|---|---|---|---|---|---|
+|s1/s2 A2R 独立 user-s|3995739 → 3996751|同客户|6000004 → 6000004|33.500 / 26.059|7a3e820489db2bf4 / 595ac3ec8bb1251d|
+|i1/i2 AV 独立 user-i|3995004 → 4003264|同客户|6000004 → 6a00004|124.161 / 103.688|6f91abc3a081034e / 67e5a077cd962f9b|
+|r1/r2 A2R RQ user-r|4011839 → 4041315|4011714 → 4040361|6000004 → 7000004|56.480 / 39.057|1578478ae0f7af9f / 68d374e811052790|
+|q1/q2 AV RQ user-q|4011971 → 4027901|4011874 → 4027855|6e00004 → 6000004|170.536 / 160.278|f2ee46a9b7d20e09 / b1e94818f985e2d3|
+
+- **4/4 正文。** 全部由 New note 空行进入 n-1、legacy_id 1、修订 1。标题输入 zhongwen 后 Escape，再输入并空格提交“中文”。正文 qingshan 提交“青山”，Save 至 2。继续 lvshui 组成“青山绿水”。以 deny_writes 暂时撤掉本目录和 DB 写权限，点击 Save，等 4s 取错误状态。四格均肉眼可见 Unsaved changes、Save failed. Retry or discard. 和完整第二稿。只读 SQLite 快检、原行与回执逐一相同，仍是“青山”及修订 2。finally 恢复权限后不重输，只再点一次 Save，第二稿入库为 3。追加换行和 xiliu 得“青山绿水”加 LF 加“溪流”，再保存到 4。四次成功回执依次 ui-new-1、ui-edit-2、ui-edit-3、ui-edit-4，唯 i 组第三次为 ui-upd-3，完整 doc_json 对应四版。未将受阻的发号当成已取得的请求号。预发同号重放另见 HTTP。
+- **4/4 重开。** 独立窗的 NOTES_DATA_DIR 为 HOME/笔记，RQ 清除覆盖和 APPDATA 后为 HOME/data/auto-notes/data。每个 HOME 只有一份 inbox.db。各新 PID 打开即显示原中文、正文两行和左栏，读库同路径、同 ID、同第 4 版、同四份正文回执。搜索“溪流”命中，追加 9 显示 No matching notes，退格再命中。q2 停在无结果查询时启动 r2，核焦点为 r2，输入只到 r2，关 r2 后 q2 仍为“溪流9”，退格恢复。两者独立宿主。末窗关闭后 HostLost EOF，客户最后记录的 revision 为 16/4/2881/2691（r1/r2/q1/q2，非文档修订）。私有 n9 加实例名端点在 P/x实例名/autoos-rq，客户位图 PID、采纳、最后一窗及退出均已核。最初把 socket 文件存在等同监听，审计失败。实查 /proc/net/unix 无这些端点，宿主和客户均消失，残留文件随 P 清理。
+- **附件与媒体。** r1 和 q1 退出后分别用同源 HTTP 开两组 XDG 目录，4016549/37875 和 4026381/58595（PID/端口），上传青山.txt，list 和 raw 复核 19 字节 b531fcfb777a31689c179171c5d9d830b8aca78f246660eb2d3b076540ab1988，服务已回收。r2 和 q2 各点 Quick card 看到同名附件及 /api/assets/v1/a-1/download。ui-asset:spark-window 只算 asset_attach。未点外部下载。卡片内部分窄控件及 A2R 两个空白按钮标签不签完整布局。图片字节、解码和静音管线按 T-03 分列。
+- **可见性与未验范围。** 实际拼音提交、Escape 后无残字和焦点隔离有证。四组客户区预编辑和取消截图相同，没有采集独立输入法候选窗，预编辑可视性未证。默认暗色与主题包有证，s2 侧栏 Theme 未见整窗切换，q2 顶栏切换仅见图标变化。主题整窗换色、默认小窗软件配置和卡片非编辑控件外观交 Notes/UI 在 S5b 以同控件重放，分别核实际色值、尺寸和文字、失焦再输入。未验系统剪贴板、拖放、文件对话框、声音外放、图片在应用内显示、Web 端和其余设备。它们不计 S2e 中文编辑闭环的通过数。
+- **审计。** P/live/audit.py 复核输入身份、8 代归属、39 次磁盘快照、105 张本窗截图及局部图的 SHA256、每次失败前后和保稿重试之间零按键一次点击。缺修订、重复回执、正文错三份变异均拒绝，命令 0.075s。现场正例仍按实图核读。旧候选 d1/c1/c2/a1 均与最终四组分开。
+
+### 2026-12-20 · work · T-05 · V-04 · AC-04 · 里程碑双端交接
+
+**冻结复验。** 编译和测试前查全机，AV q2 前避让其他 Cargo 测试 18s。后续遇到 ace-native、ace-stdlib-conformance 时先做现成包现场验证。最后制备和整组开始前 ps/pgrep 均空闲，分别等待 0s。未用其他计划的 target。dev 下以 V-01 新生成的 P/v2/gen/src/main.rs 原样重编 spark-editor-test（Cargo.toml、锁和 driver 与前轮一致），19.783s，fresh=false，7646ca932ede8915e681b27d17778d2ab32bc82d40ceeb8aa641cacd8ffbd07a。应用和 driver 两次 Cargo JSON warning 各 583/584，按 code 和 message 多重集无增减，driver 自身主 span 为 0。AV 生成库既有警告 123。应用后端源无变更，独立服务复用已绑定的 23742390 件。
+
+P/final.sh f2 顺序执行上表 5 个反控和 4 个 CLI，9/9，排除 0，rustfmt rc0，整段 2.426s。发现 0.031852s，单测按上表列名顺序分别 0.000168/0.000069/0.000051/0.000034/0.000215s，执行共 0.000631s，命令 0.067s。服务覆盖 58731 → 33267 用 0.414285s（命令 0.465s），XDG 46985 → 36331 用 0.437480s（0.492s）。编辑器覆盖 4050443 → 4050444 用 0.649100s（0.693s），XDG 4050493 → 4050494 用 0.648433s（0.696s）。含子进程、回收与数据核对，格式 0.013s。新增日常用例无内置构建。旧生产入口的实机人工集成时长另见 T-04。
+
+**交接更新，取代先前待窗状态。** S5b 在 Spark 本地可按 d3085c8、T-01 固定依赖和[指南](../guides/spark-notes.md)重建。使用手工制备的 dev 服务与实包，不分发 P。四格通过仅限所列配置，S5b 另核上列未验项。W3a UI-278 与 W3b OS-102 分别按上表复验，新增核对 sidebar_provider 列宽、搜索正负控与显式 RQ 尺寸。OS pin 未采用本次产品修复，复用旧 pin 必须披露差异。回退 70cc028 和上一组依赖会恢复左栏问题。Windows、Aunix 均未验，未改发行入选与 OS 装配，未推送。
+
+**拟沉淀。** 无公共契约增删，仅恢复既有搜索布局，spec 元数据维持空集。merge 在 docs/specs/notes/standalone-runtime.md 追加当前 Spark 开发入口、原生布局和数据落点说明，docs/roadmap-v0.6.md 单列 Spark 结果与发行边界，修正指南及计划归档互链，语言仓 docs/design/strategy/v06-m35-delivery-roadmap.md 只回填 S2e 指针、进度与对应统计。原始合同 0902cc7 的 §1 至 §9 标题（含），将任务勾选归一为空框后 SHA256 8e9c53763d27ba3bc18f9c291be261f549750e159b1c3d45d802138fdf594f3b。未改变批准范围。
+
+stage: work · NOTES-009 r1 · outcome: pass · next: final review。AC-01～04 已交证，AC-05 留 merge。用户随后通知解除早期空档阻断，本案窗口全部关闭。
+
 ## 10. 待澄清事项
 
-stage: work · NOTES-009 r1 · outcome: blocked · next: T-04。依用户明确指示，等用户通知后再复核解锁、空档和窗口归属。按指南逐格取证，若现场暴露缺陷，留下首败并依责任仓规约修复和重验。超出 S2e 的框架协议或产品行为变更另交责任方决策。
+无待用户决策项。现场条件、未验边界和目标端交接见 §9。

@@ -137,3 +137,11 @@ done
 |同上改为 `--render-mode rq`|先启独立 RQHost。核重启后的代次、附件访问、映射和监听回收。|
 
 每格核新建 → 中文标题和第一稿 → Save → 第二稿。仅将本格私有 inbox.db 和数据目录暂时去掉写权限，显式 Save。等待终态，拍本窗，核 Save failed、第二稿可见、原正文和修订、无新增成功回执。在 finally 中恢复原权限。原稿重试一次，再改含换行的第三稿。关窗后以新 PID 重开，搜索“溪流”，比对同一 note_id、revision、正文和数据库路径。另记主题、输入通道、剪贴板、拖放、文件对话框、实际渲染器、GPU 与软件回退。只在本案隔离资料和获准输入范围操作。除非取得真实窗口证据，不签真窗、安装或目标机结果。
+
+### Spark X11 的复测条件
+
+1. 保留系统登录、IBus 和 X11 认证。为本次进程新建私有 HOME、XDG_DATA_HOME、XDG_CONFIG_HOME、XDG_CACHE_HOME 和 0700 的 XDG_RUNTIME_DIR。制备工具若需原有离线缓存，在改变 HOME 前固定 CARGO_HOME 和 RUSTUP_HOME。清掉 WAYLAND_DISPLAY、WAYLAND_SOCKET、APPDATA、预制后端、脚本注入和 NOTES_*，只给独立窗重新设 `NOTES_DATA_DIR=$HOME/笔记`。RQ 保留 XDG 默认值。设 WINIT_UNIX_BACKEND=x11、XMODIFIERS=@im=ibus、AUTOUI_MCP_PORT=0，Todo 指向独占但未监听的回环端口。
+2. AV 使用已准备的 `AUTO_RUST_WORKSPACE=$P/merged`，设 `AUTO_UI_ACE_ENTRY_TRACE` 到当代新的记录文件。按上表从 APP 对应目录运行，等待受检 merged 后端装配与动态库校验完成，另计启动中的编译。RQ 两端同时设 `ICED_BACKEND=wgpu AUTO_VM_WINDOW=1280x800`，用新的同名私有端点配对，核监听 PID、采纳、客户位图、GPU 和 present。默认 480×320、软件渲染及其他缩放需各自验证。
+3. 每次输入前核登录代次、活动窗口、焦点、XID、_NET_WM_PID、进程启动时间和 exe。RQ 的 X 窗属于宿主。限定到客户区采证。确认搜索框、列表和正文编辑器同时可见，侧栏不得被编辑器挤没。点 New note 后等标题就绪，输入拼音并 Escape 取消，再以 IBus 提交“中文”。正文依次用“青山”、“青山绿水”、“青山绿水”加 LF 加“溪流”。每次都等待文字或终态真正显示。拒写前后的 SQLite 行和回执必须相同，解除前保留失败画面。只点一次 Save 重试，不重新输入。空白新建算第 1 版，三个成功保存依次为 2、3、4。
+4. 关窗后核旧进程和内核监听消失，再以新运行目录和相同数据目录启动。先核原文，再依次搜索“溪流”、“溪流9”、退格还原，预期命中、无结果、再命中。两窗隔离可在甲保留无结果查询时启动乙，仅向获得焦点的乙输入。关闭乙确认甲仍是原查询，全程核库。末窗关闭要等宿主和客户退出，检查 /proc/net/unix 和持有者后才能随隔离根清理残留的 socket 文件。
+5. 复验附件时，在两代窗口之间对同一私有 XDG 根短启已核 HTTP 服务。参照 `verify_spark_notes.py` 的 multipart，使用 note_id=1、独立 operation_id、文件名“青山.txt”、text/plain、kind=file 和第三稿 UTF-8 原字节。核 list、raw 和 asset_attach，再停服务。重开后点 Quick card，核附件名和下载路径。附件回执另计，正文修订仍应是 4。
