@@ -1,12 +1,12 @@
 ---
 plan_id: NOTES-009
-status: execution_done
+status: reviewed
 feature_name: M3.5 S2e Spark 原生 Notes 中文编辑、拒写恢复和重启
 author: [Codex]
 created_at: 2026-12-20
 updated_at: 2026-12-20
 plan_revision: 1
-current_step: 5
+current_step: 6
 total_steps: 7
 base_branch: main
 base_commit: 70cc02828ca74af1d766de7926e2365cb973ef29
@@ -78,7 +78,7 @@ Spark Linux AArch64 GNU、Xorg、受检 AV、受检 A2R、Iced、独立 RQHost�
 - [x] T-03 work · 接 T-01～02，新建 tests/basic 专项，核数据、失败、重试、附件与反控，V-02/04，AC-02。
 - [x] T-04 work · 接 T-02～03，获准空档逐格真窗、输入与退出，V-03，AC-03。
 - [x] T-05 work · 接 T-01～04，指南、冻结验证和三方交接，V-04，AC-04。
-- [ ] T-06 review · 接 T-05，独立复核、遗漏和健康检查，AC-01～04。
+- [x] T-06 review · 接 T-05，独立复核、遗漏和健康检查，AC-01～04。
 - [ ] T-07 merge · 接 T-06，沉淀、归档、清理和核对，AC-05。
 
 ## 9. 复审记录
@@ -190,6 +190,10 @@ P/final.sh f2 顺序执行上表 5 个反控和 4 个 CLI，9/9，排除 0，rus
 **拟沉淀。** 无公共契约增删，仅恢复既有搜索布局，spec 元数据维持空集。merge 在 docs/specs/notes/standalone-runtime.md 追加当前 Spark 开发入口、原生布局和数据落点说明，docs/roadmap-v0.6.md 单列 Spark 结果与发行边界，修正指南及计划归档互链，语言仓 docs/design/strategy/v06-m35-delivery-roadmap.md 只回填 S2e 指针、进度与对应统计。原始合同 0902cc7 的 §1 至 §9 标题（含），将任务勾选归一为空框后 SHA256 8e9c53763d27ba3bc18f9c291be261f549750e159b1c3d45d802138fdf594f3b。未改变批准范围。
 
 stage: work · NOTES-009 r1 · outcome: pass · next: final review。AC-01～04 已交证，AC-05 留 merge。用户随后通知解除早期空档阻断，本案窗口全部关闭。
+
+### 2026-12-20 · stage: review · review_scope: final · outcome: pass
+
+NOTES-009 r1，AC-01～04。独立上下文 notes009_review 只读复核 main 74bb8567fdb8504c1b6370328426a04e22385ea8，合同 8e9c5376，复核实图、实库、反控及拟沉淀。详见[正式复审](../reviews/plan-009.md)。本回执提交仅文档。next: merge，AC-05。
 
 ## 10. 待澄清事项
 
