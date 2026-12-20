@@ -114,7 +114,7 @@ SD-01 · 沿用 `docs/specs/notes/standalone-runtime.md`，本案验证既有合
 |原生编译|118.405s|rc0，fresh=false|
 |finalize|116.214s|rc0|
 |verify|38.354s|rc0|
-|HTTP 生成器编译并运行|165.643s|rc0，65 端点，-auto-notes-de322d40-back，含等包缓存锁|
+|HTTP 生成器编译并运行|165.643s|rc0，-auto-notes-de322d40-back，api.at 的 65 个 api 声明，含等包缓存锁|
 |HTTP 后端编译|54.763s|rc0|
 
 source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a2…，两组工具链的清单相同。fp_editor.at、fp_host.at、组件 pac.at 与 package.at 为 5e80224ab1cd2f92、912ecdd0cd34a56c、5e492fa4d159d4c4、00c4bf1eeca519f1，与 [FP 合同](../specs/notes/featurepack-service-and-editor.md) 的 v0.2.1 表一致。sidebar.at 为 a07351e1700817b2c，与 NOTES-009 相同。
