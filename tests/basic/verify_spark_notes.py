@@ -179,7 +179,7 @@ def request(port, method, path, body=None, *, mime="application/json", status=20
 
 
 @contextmanager
-def running(binary, root, data, mode, generation):
+def running(binary, root, data, mode, generation, env_extra=None):
     with socket.socket() as todo, (root / f"service-{generation}.log").open("xb") as log:
         # Bound, never listening. Keeps the missing Todo control off other people's ports.
         todo.bind(("127.0.0.1", 0))
@@ -191,6 +191,7 @@ def running(binary, root, data, mode, generation):
                    WORK_ITEMS_DAEMON=f"http://127.0.0.1:{todo.getsockname()[1]}")
         if mode == "override":
             env["NOTES_DATA_DIR"] = str(data)
+        env.update(env_extra or {})
         proc = subprocess.Popen([binary], cwd=root, env=env, stdin=subprocess.DEVNULL,
                                 stdout=log, stderr=subprocess.STDOUT)
         try:

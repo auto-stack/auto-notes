@@ -4,10 +4,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 import verify_spark_notes as spark
+import verify_spark_stale as stale
 from verify_spark_editor import check_draft
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_contending_writer_must_not_commit(self):
+        reply = dict(ok=False, err_code="second_writer", replayed=False, receipt={"request_id": ""})
+        stale.verify_refused(reply, "second_writer")
+        for change in (dict(ok=True), dict(err_code="revision_conflict"), dict(replayed=True),
+                       dict(receipt={"request_id": "kept"})):
+            with self.subTest(change=change), self.assertRaisesRegex(AssertionError, "without receipt"):
+                stale.verify_refused(dict(reply, **change), "second_writer")
     def test_refusal_must_preserve_draft(self):
         state = dict(id=1, title=spark.TITLE, body=spark.B, revision=2, count=1,
                      dirty=True, conflict=True)

@@ -6,6 +6,8 @@
 
 在独立产品 clone 的根目录执行。令 `P` 指向已登记的仓外空目录，`S=$P/src`。按计划 §9 从各仓固定提交用 `git archive` 展开到 S 下同名目录。产品只取受控文件，保留 `pac.at`、`vendor` 和完整 `src`。使 `$S/auto-todo/src/front/components` 可解析。不要在 OS 组合检出运行生成器或 AutoMan。保留主仓与镜像版本、Cargo 锁、工具和产物摘要。
 
+先核工具链版本能否编译 Notes。auto-ui `a084f29692`（UI-284、UI-285 之后）把 `for t in n.tags { if t == .active_tag }` 一类两个 str 的比较发射成 `&String == String`，并给 `tg != t` 加上 `.as_str().unwrap_or_default()`，原生 crate 报 5 个 E0277/E0599。同一产品源在 auto-ui `c2234fef02`、auto-lang `6fa63e219d`、auto-man `664b9adc6` 下正常，源清单摘要相同。NOTES-010 的候选用后一组制备，见[计划 §9](../plans/010-m3-notes-installed-recovery.md)。改用主线工具链前先重跑本节的 emit 和编译。
+
 ```bash
 set -eu
 repo=$PWD
@@ -91,7 +93,7 @@ export NOTES_GENERATED_RS="$P/gen/src/main.rs"
 mkdir -p "$P/editor/src"
 cp "$repo/tests/basic/spark_editor.rs" "$P/editor/src/main.rs"
 sed 's/name = "autonix-notes"/name = "spark-editor-test"/g' "$P/gen/Cargo.toml" >"$P/editor/Cargo.toml"
-cp "$P/gen/Cargo.lock" "$P/editor/"
+sed 's/name = "autonix-notes"/name = "spark-editor-test"/g' "$P/gen/Cargo.lock" >"$P/editor/Cargo.lock"
 (cd "$P/editor" && cargo metadata --offline --format-version 1 --filter-platform "$triple" >"$P/editor.json" &&
   cargo build --offline --locked -j5 --target "$triple" --target-dir "$P/native" \
     --bin spark-editor-test --message-format=json >"$P/editor.jsonl")
@@ -116,6 +118,26 @@ done
 ```
 
 对照服务端 `loaded`、`data_dir` 和实际唯一 inbox.db。省略覆盖时不传 APPDATA，预期为 XDG_DATA_HOME/auto-notes/data。OS 安装态采用 autoos/notes 时需由启动器显式传入 NOTES_DATA_DIR。不要用测试目录探查真实用户资料。
+
+NOTES-010 增补四条无窗口入口，输入同上，`--out` 的父目录需已存在。
+
+```bash
+python3 -B tests/basic/verify_spark_roots.py --server "$server" --sha256 "$server_sha" --out "$P/roots"
+python3 -B tests/basic/verify_spark_stale.py --case stale --server "$server" --server-sha256 "$server_sha" \
+  --editor "$editor" --editor-sha256 "$editor_sha" --out "$P/stale"
+for case in revision lock attachment; do
+  python3 -B tests/basic/verify_spark_stale.py --case "$case" --server "$server" \
+    --server-sha256 "$server_sha" --out "$P/$case"
+done
+```
+
+- `roots` 在同一隔离 HOME 并排放开发默认、启动器注入的 autoos/notes 和显式目录，各放一条不同笔记，再按五种环境变量组合启动。每次只打开预期的一份并读到对应笔记，其余库的 SHA-256 不变。空 NOTES_DATA_DIR 按未设处理，回落到 XDG 默认；设 APPDATA 而无覆盖时打开 APPDATA/auto-notes/data，不复用另外两份。
+- `stale` 让服务在编辑器会话持有旧稿期间提交新修订。编辑器保存得到 conflict，草稿、修订 1 和库保持不变，原样重试仍被拒。DiscardDraft 读回服务端正文，之后的编辑保存到下一修订并在新进程读回。
+- `revision` 用新请求号带旧 expected_revision，须返回 revision_conflict 且库不变。它与同号异文的 request_conflict 是两种拒绝。
+- `lock` 由第二个 SQLite 连接持 BEGIN IMMEDIATE。服务等待 busy_timeout 后返回 second_writer，无回执；释放后同一请求提交一次，重放返回 replayed。耗时约 5 秒，几乎全部是该等待。
+- `attachment` 上传中文名的 UTF-8 文本文件，重启后 list、raw 与原件一致。附件回执不改正文修订。
+
+A2R 包的 FeaturePack 组件不向宿主发回调：`FpNoteEditor`、`FpWorkItemsPanel` 和 `NotesWidget` 以空本地臂加 msg 型 prop 声明回调，rust-ui 发射器把它们编成空操作，`__callback_events` 保持为空。显式调用回调的 `NavTree` 不受影响。上述用例因此只驱动主编辑器和 store，不覆盖包内的 FeaturePack 编辑区和工作项面板；缺口见[计划 §9](../plans/010-m3-notes-installed-recovery.md)。
 
 ### AV 的无窗口复核
 
