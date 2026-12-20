@@ -162,7 +162,7 @@ source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a
 
 **真窗四格。** 用户随后确认可以开窗（22:20 前后）。现场为 X11 :1、3840×2560、seat0 会话 9776 活动未锁、IBus 1.5.29。机器没有 xdotool、python-xlib 与 Pillow，在 P/live 建私有环境，自写 x11.py、launch.py 与 cell.py：按 _NET_WM_PID 和进程树认领窗口，每次输入前核登录会话、活动窗口与焦点，截客户区，XTest 送键。首次试启发现窗口归属判断有竞态并留下一个孤儿 autonix-notes，均已修正，孤儿进程按 exe 路径确认是本案后终止，未动其他进程。
 
-22:26 至 23:05 三次轮询共约 29 分钟，EXPLORER-009 的 autonix-explorer 真窗与封装持续占用窗口，期间没有连续 45 秒的空档。XTest 输入跟随焦点，此时插入会破坏对方结果，本案没有输入或截图任何他人窗口。四格仍未执行，窗口坐标也尚未取得。空档出现后先试启一格取布局，再按 cell.py 跑 a2r-independent、a2r-rq、av-independent、av-rq。
+22:26 至 23:25 六次轮询共约 59 分钟，EXPLORER-009 的 autonix-explorer 真窗与封装持续占用窗口，23:15 起同时挂着四个窗口，LAUNCHER-005 的 verify_spark_launcher.py 也在跑真窗，期间没有连续 45 秒的空档。XTest 输入跟随焦点，此时插入会破坏对方结果，本案没有输入或截图任何他人窗口。四格仍未执行，窗口坐标也尚未取得。空档出现后先试启一格取布局，再按 cell.py 跑 a2r-independent、a2r-rq、av-independent、av-rq。
 
 **未执行。** 错包拒绝沿用 NOTES-009 的结果，未重跑。
 
