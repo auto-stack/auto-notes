@@ -155,6 +155,8 @@ source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a
 
 安装态四格与端点回收需要 D04 交来的同版安装机。当前 Aunix 来宾没有 ui-desktop、Notes 包或 autoos 包根，OS-106 尚未开工。`ui-desktop --launch-installed` 只验 x86_64 ELF，Spark 的 ARM64 开发包不能替代。V-04 的 0/4 保持待验，AC-03 只有 T-03 的拒写恢复部分。
 
+**本机可做的回收部分。** run1、run2 全部结束后复查：无 auto-notes-de322d40-back、spark-editor-test、fp-probe 或 autonix-notes 进程；两轮日志里的 38 个回环端口无一仍在 LISTEN；同 UID 可读进程的 fd 中无指向本案运行目录或 inbox.db 的句柄；无本案的 unix socket 监听。Todo 服务缺席时 `/api/fp/todo/query` 返回 service_unreachable，主路径读写照常。这证明独立服务与无窗口驱动的退出，不替代安装态关窗后的端口、宿主和 RQ 端点回收。
+
 ### 交接 OS-106 · D04
 
 |项|内容|
