@@ -31,7 +31,7 @@ use fp_host: fp_preview_text
 widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: str, conflict_revision: int, server_body: str, on_draft_edit: msg, on_submit_text: msg, on_rebase: msg) {
     // Rebase 内部消息名 = on_rebase 派生监听名（T-03 裁定③：内部名≠派生名则
     // 回调死路；r7-t19-20 工具链实测复证）。
-    msg { DraftEdit(str), SubmitText(str), Rebase, TogglePreview }
+    msg { DraftEditInput(str), "DraftEdit"(str), SubmitText(str), Rebase, TogglePreview }
 
     model {
         // 提取镜像：仅作 @input 实参类型证据（生成器按臂体对 v 的字符串
@@ -113,7 +113,7 @@ widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: st
             } else {
                 textarea {
                     value: .draft_text
-                    oninput: .DraftEdit
+                    oninput: .DraftEditInput
                     placeholder: "FP body"
                     style: "w-full h-24 text-sm leading-6 bg-transparent border-0 outline-none resize-none text-foreground"
                 }
@@ -131,11 +131,14 @@ widget FpNoteEditor (mode: str, note_label: str, draft_text: str, save_state: st
     }
 
     on {
-        .DraftEdit(v) -> {
+        // 本地臂负责提取输入文本。将 DraftEdit 留作公开消息，避免 ACE
+        // 在子组件先命中同名本地臂，导致父组件收不到草稿。
+        .DraftEditInput(v) -> {
             .last_text = v
             if .show_preview {
-                .preview_text = fp_preview_text(v)
+                .preview_text = fp_preview_text(.last_text)
             }
+            ."DraftEdit"(.last_text)
         }
         .TogglePreview -> {
             if .show_preview {

@@ -3,7 +3,7 @@
 > 状态：current-state（NOTES-006 r2 实施：T-02/T-03/T-06/T-07/T-08 交付面；
 > NOTES-007 增补「存储并发模型」+ 并发锤/追踪验证入口 + 发布件版本锚；
 > NOTES-008 增补 FeaturePack 扩展五端点与编辑器预览（同一 notes.fpack/1））·
-> 更新：2026-11-28 · 计划：NOTES-006（联合合同见 auto-os OS-067 / featurepack-v0 ·
+> 更新：2026-12-20 · 计划：NOTES-006（联合合同见 auto-os OS-067 / featurepack-v0 ·
 > Reader 宿主 READER-013）、NOTES-007（存储并发模型修复）· SD-01（产品契约）+
 > SD-03（操作身份/持久草稿/公共状态/参数事件/失败恢复协议）+ NOTES-007 SD-01/02
 
@@ -359,6 +359,19 @@ tags/search/import/delete/restore。旧凭据缺新操作时相应端点一律 `
 | fp_host.at | `912ecdd0cd34a56c` |
 | pac.at | `2d3a5370ba7878dd` |
 | package.at | `c577b71b0249fba6` |
+
+**编辑组件 v0.2.1（READER-012 联调）**。草稿输入先由组件的
+`DraftEditInput` 提取文本，再通过公开消息 `DraftEdit(str)` 交给宿主的
+`on_draft_edit`。旧入口仍有本地提取臂，ACE 按公开消息路由到对应的
+新建或编辑实例。正文仍由宿主的 `draft_text` 回传，预览和提交使用同一份草稿。
+本次仅更新组件，服务协议和授权范围保持原值。
+
+| 文件 | SHA-256[:16]（v0.2.1） |
+|---|---|
+| fp_editor.at | `5e80224ab1cd2f92` |
+| fp_host.at | `912ecdd0cd34a56c` |
+| pac.at | `5e492fa4d159d4c4` |
+| package.at | `00c4bf1eeca519f1` |
 
 **永久验证入口**：
 - `python tests/basic/verify_featurepack_extensions.py [--service-exe <back.exe>]`
