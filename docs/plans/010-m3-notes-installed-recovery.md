@@ -188,7 +188,9 @@ source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a
 
 两格业务序列相同。New note 空白建为 n-1 第 1 版，回执 ui-new-1。标题输入 zhongwen 后 Escape 取消，再输入并空格提交「中文」，截图可见预编辑与取消后的结果。正文 qingshan 提交「青山」，Save 到第 2 版。lvshui 组成「青山绿水」后拒写并点 Save，画面显示 Unsaved changes、Save failed. Retry or discard. 与 Discard，草稿完整，库仍是第 2 版与原两份回执。恢复权限后只点一次 Save，第 3 版，回执 ui-upd-3。回车后 xiliu 得「青山绿水」加换行加「溪流」，第 4 版，回执 ui-edit-4。关窗后新 PID 打开同一目录，两行正文同前，搜「溪流」命中，追加 9 显示 No matching notes，退格恢复，库未变。RQ 的 X 窗属宿主进程，末窗关闭时宿主记「末窗关闭——daemon 退出」，两代宿主与客户端均返回 0。四代退出后无子进程、无窗口，/proc/net/unix 无本案端点。
 
-**AV 两格未完成。** 00:22 与 00:26 两次启动 av-independent，合并后端装配完成、窗口出现，但活动窗口与焦点分别转到 ChatGPT 窗口（69206020）和另一个非本案窗口，守卫在第一次输入前拒绝。驱动未送出按键，进程已收掉。av-rq 未开跑。桌面上此时有真实活动，本案停止开窗。
+**AV 两格。** 00:22 与 00:26 两次启动 av-independent，合并后端装配完成、窗口出现，但活动窗口与焦点转到非本案窗口，守卫在第一次输入前拒绝。00:33 第三次跑完：av-independent 两代合计 225.294s，第 1 代就绪 88.837s（含合并后端装配），客户 PID 3141487，XID 0x6000004，两代均返回 0，无子进程与窗口残留。数据目录为显式 HOME/笔记，库断言与 A2R 独立窗逐项相同：第 2 版「青山」、拒写不变、重试第 3 版、两行第 4 版、重开同文、搜索命中、无结果、恢复。客户区截图显示 Save failed. Retry or discard. 与 Discard、重试后的 Saved、两行正文和 No matching notes，见 P/live/av-independent/shots。AV 顶栏另有主题、Quick card、Notes widget、行动项，本轮未点。
+
+av-rq 未完成。00:42 至 01:05 六次尝试：一次在第一次输入前被夺焦，一次到 5 张截图后被夺焦，其余因 LAUNCHER-005 与 EXPLORER-009 持续开窗没有 20 秒以上的空档。每次驱动都在输入前停止并收掉宿主与客户端，宿主日志有「末窗关闭——daemon 退出」。真窗四格现为 3/4。
 
 **未执行。** 错包拒绝沿用 NOTES-009 的结果，未重跑。
 
