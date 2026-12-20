@@ -160,7 +160,11 @@ source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a
 
 **缺宿主与无显示的拒绝。** 无显示、单独 HOME 与 XDG_RUNTIME_DIR（0700），对只读包请求 independent 入口：创建事件循环时因无 WAYLAND_DISPLAY、WAYLAND_SOCKET 或 X11 显示退出，rc1，38.667s。请求 rq 入口而端点不存在：connect ENOENT，rc1，43.328s。两次都只在默认 data/auto-notes/data 建了空库，无残留进程或 socket。运行目录为 775 时另被 XDG_RUNTIME_DIR 权限检查拒绝，socket 路径过长时被拒绝，均为我的环境设置所致。
 
-**未执行。** 真窗四格未跑：指南要求用户明确通知空档，本轮没有收到，且 OS-105 在用 Spark 窗口。错包拒绝沿用 NOTES-009 的结果，未重跑。
+**真窗四格。** 用户随后确认可以开窗（22:20 前后）。现场为 X11 :1、3840×2560、seat0 会话 9776 活动未锁、IBus 1.5.29。机器没有 xdotool、python-xlib 与 Pillow，在 P/live 建私有环境，自写 x11.py、launch.py 与 cell.py：按 _NET_WM_PID 和进程树认领窗口，每次输入前核登录会话、活动窗口与焦点，截客户区，XTest 送键。首次试启发现窗口归属判断有竞态并留下一个孤儿 autonix-notes，均已修正，孤儿进程按 exe 路径确认是本案后终止，未动其他进程。
+
+22:26 至 23:05 三次轮询共约 29 分钟，EXPLORER-009 的 autonix-explorer 真窗与封装持续占用窗口，期间没有连续 45 秒的空档。XTest 输入跟随焦点，此时插入会破坏对方结果，本案没有输入或截图任何他人窗口。四格仍未执行，窗口坐标也尚未取得。空档出现后先试启一格取布局，再按 cell.py 跑 a2r-independent、a2r-rq、av-independent、av-rq。
+
+**未执行。** 错包拒绝沿用 NOTES-009 的结果，未重跑。
 
 **过程失误。** 一次手工调试合并后端时未隔离 HOME，也未设 NOTES_DATA_DIR，会话落到真实 ~/.local/share/auto-notes/data。数据目录的 status 断言在任何写入之前失败。核对创建时间：~/.local/share/auto-notes 及 inbox.db 生于 22:02:34，与该次运行的就绪时刻一致，此前不存在；库内 notes 0、requests 0。确认是本次新建的空目录后已删除，未覆盖或读到任何既有资料。之后所有运行都经 P/av_run.py 使用隔离 HOME。
 
