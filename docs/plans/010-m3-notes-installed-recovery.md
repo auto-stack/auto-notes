@@ -149,7 +149,20 @@ source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a
 
 整段 9.624s。新增单测 test_contending_writer_must_not_commit 核 verify_refused 拒绝 ok、错码、replayed 与带回执四种变异。首轮 attachment 因断言未过滤对照快照里的附件回执而误拒（0.354s），修正后通过；属测试错误，产品行为未变。12 份 inbox.db 分布在各用例的隔离目录。
 
-**未执行。** 真窗四格、AV 合并后端无窗口复核、缺宿主与错包的 launch-dev 拒绝本轮未重跑，OS-105 在用 Spark 窗口。NOTES-009 的 merged 后端结果只作参考，不计入本案。
+**AV 合并后端的无窗口复核。** 仓外探针 P/av（notes-av-probe，SHA-256 395c2667c110408f0605385f4cc55ef9d7ed6f54dfeca864f2e792f9f559ad3c）调 prepare_merged_backend 与 register_checked_rust_backend，再 open_checked_file_session，base_url 端口为 0，请求不经 TCP。探针需沿用 auto-ui 工作区对 iced_widget 与 iced_wgpu 的本地 patch，否则 auto-ui-runtime 在 ace-bridge 下报 3 个错误。首次编译 119.846s 失败，补 patch 后 58.760s，修正后 40.780s。锁 d1a0a651eab0e5e2a464d14a1b8adb3d0a4863ebcb8f7831ba5e8ea7680eabe5，相对 UI 锁只多 iced_wgpu 0.14.0 与 iced_widget 0.14.2 两个条目。两代各重新制备后端，约 107s 一代，属构建成本，不是用例耗时。
+
+|模式|第 1 代|第 2 代|合计|
+|---|---:|---:|---:|
+|显式目录|107.888s|109.004s|216.894s|
+|XDG 默认|107.061s|107.049s|214.112s|
+
+第 1 代核 status 的 data_dir、建 A 为第 1 版、只读目录下提交 B 被拒、恢复后同一请求提交为第 2 版、重放 replayed、同号异文 request_conflict、新请求号提交 C 为第 3 版。第 2 代新进程读回第 3 版并搜索溪流命中，库与第 1 代结束时逐行相同，只有一个 inbox.db。合并路径的拒写码是 second_writer，独立 HTTP 是 storage_unwritable。这里没有编辑器层，未核草稿状态，也未核 d58f3bc 在 ACE 上的草稿投递。
+
+**缺宿主与无显示的拒绝。** 无显示、单独 HOME 与 XDG_RUNTIME_DIR（0700），对只读包请求 independent 入口：创建事件循环时因无 WAYLAND_DISPLAY、WAYLAND_SOCKET 或 X11 显示退出，rc1，38.667s。请求 rq 入口而端点不存在：connect ENOENT，rc1，43.328s。两次都只在默认 data/auto-notes/data 建了空库，无残留进程或 socket。运行目录为 775 时另被 XDG_RUNTIME_DIR 权限检查拒绝，socket 路径过长时被拒绝，均为我的环境设置所致。
+
+**未执行。** 真窗四格未跑：指南要求用户明确通知空档，本轮没有收到，且 OS-105 在用 Spark 窗口。错包拒绝沿用 NOTES-009 的结果，未重跑。
+
+**过程失误。** 一次手工调试合并后端时未隔离 HOME，也未设 NOTES_DATA_DIR，会话落到真实 ~/.local/share/auto-notes/data。数据目录的 status 断言在任何写入之前失败。核对创建时间：~/.local/share/auto-notes 及 inbox.db 生于 22:02:34，与该次运行的就绪时刻一致，此前不存在；库内 notes 0、requests 0。确认是本次新建的空目录后已删除，未覆盖或读到任何既有资料。之后所有运行都经 P/av_run.py 使用隔离 HOME。
 
 ### 2026-12-20 · work · T-04 · 阻断
 
