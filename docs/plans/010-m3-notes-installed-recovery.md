@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-010
-status: execution_done
+status: reviewed
 feature_name: "M3 C03 · Notes 同版服务、中文编辑与重开恢复"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-notes/notes]
-current_step: 4
+current_step: 5
 total_steps: 6
 ---
 
@@ -86,7 +86,7 @@ SD-01 · 沿用 `docs/specs/notes/standalone-runtime.md`，本案验证既有合
 - [x] T-02 · work · 接 T-01，提供可打包的源及服务清单，复测编辑搜索。 V-02，AC-02。
 - [x] T-03 · work · 接 T-02，复核写入竞争与拒写恢复。 V-02、03，AC-02、03。
 - [x] T-04 · work · 接 T-03，补齐本机四格业务和重开记录，交镜像输入。V-04，AC-03。
-- [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-010.md`。AC-04。
+- [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-010.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-010.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
@@ -240,6 +240,11 @@ T-01～03 保留。T-04 核最新两格 A2R 证据与待补 AV，分列中文、
   - 回收检查：零残留 Notes 进程、零监听 `17819` 端口、零残留 unix socket。
 - **`auto-ui` 工具链差异核查（`a084f296..d613af87`）**：`git diff` 证明 `crates/auto-ui-tools/src/rust_ui.rs` 零变动；`crates/auto-ui-compiler/src/ui_gen/rust.rs` 仅含 `dacbe4d7`（`json!` 动态字段修复），未改动 `&String == String`（E0277）/ `tg.as_str()`（E0599）发射路径。本案 Spark 候选继续绑定已验 `auto-ui@c2234fef` 工具链，不越界修改 `auto-ui`。
 - **交接边界**：`C03-A` 安装态四格与 `OS-106 D04` 交 Aunix x86-64 / `OS-107` 接收；`S5b-K` 交 `OS-105`。未验项保持诚实列明：A2R FeaturePack 组件回调（空本地臂 `msg` prop 限制）、双窗隔离、Quick card 附件真窗交互、主题整窗换色、剪贴板/拖放/文件对话框。
+
+### 2026-12-21 · stage: review · PLAN-010 r2 · T-05 · outcome: **pass（5/6，转 T-06 归档与清理）**
+
+- 独立只读复审子代理（`db639758-924c-4fa8-9fcf-aede2da70828`）复核 `reviewed_commit: 37394c020c368f23ad09fe818fb7a64c3a0ca7ac`，**0 项阻断发现**，详情见 [docs/reviews/plan-010.md](../reviews/plan-010.md)。
+- 非阻断精述注记：报告中将如实说明独立窗截得 `g1-title-preedit.png` 内联预编辑但 `cancelled` 同帧未重绘、RQ 截得空白预编辑帧（四格功能性 Escape 取消均已由实库标题 `中文` 证实）。`SD-01` 确认无需修改 `standalone-runtime.md`。
 
 ## 10. 待澄清事项
 
