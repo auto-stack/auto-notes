@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-010
-status: executing
+status: execution_done
 feature_name: "M3 C03 · Notes 同版服务、中文编辑与重开恢复"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-notes/notes]
-current_step: 3
+current_step: 4
 total_steps: 6
 ---
 
@@ -85,7 +85,7 @@ SD-01 · 沿用 `docs/specs/notes/standalone-runtime.md`，本案验证既有合
 - [x] T-01 · work · 核 §4 前置，核 pin 与两条数据路径。 V-01，AC-01。
 - [x] T-02 · work · 接 T-01，提供可打包的源及服务清单，复测编辑搜索。 V-02，AC-02。
 - [x] T-03 · work · 接 T-02，复核写入竞争与拒写恢复。 V-02、03，AC-02、03。
-- [ ] T-04 · work · 接 T-03，补齐本机四格业务和重开记录，交镜像输入。V-04，AC-03。
+- [x] T-04 · work · 接 T-03，补齐本机四格业务和重开记录，交镜像输入。V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-010.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-010.md`，更新排期引用，归档和守卫清理。AC-05。
 
@@ -226,6 +226,20 @@ av-rq 未完成。00:42 至 01:05 六次尝试：一次在第一次输入前被�
 T-01～03 保留。T-04 核最新两格 A2R 证据与待补 AV，分列中文、附件和拒写等业务结果。保留抢焦中止、工具 a084f296 与 c2234fef 差异，在采用版复核。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
+
+### 2026-12-21 · stage: work · PLAN-010 r2 · T-04 · outcome: **pass（Spark 4/6，转 T-05 独立复审）**
+
+- **基线与源码树**：`auto-notes` `main` `56d8e67df254ae509e2e7868c89096feb0770ff6`（`HEAD:src` = `afcf38d5ba12cb66ff76d4efc0b9b97ce2eac6e2`，与 `71c4b26` 同源，仅增计划与真窗记录；OS `apps/auto-notes` gitlink 仍为 `78d2b4a`）。
+- **四格真窗复核（`P/live/*/events-*.json`）**：四格均 `"rq_listeners": []`、`"mine_left": []`、`"login": ["9776", "active"]`；`a2r-independent` `135.135s`、`a2r-rq` `135.988s`、`av-independent` `225.294s`、`av-rq` `231.634s`。中文预编辑/取消/提交、拒写保留草稿与 revision 2、恢复后单次重试升版、重开与搜索均已实测通过。
+- **V-04 冻结脚本重放（`P/r2-verify-*`，预建产物，零编译）**：候选 ELF `4b091bcb…`、manifest `836eac88…`、release `fb43c252…`、服务 ELF `5d9a89bd…`、编辑器驱动 `e83f2b54…` 摘要均复核一致。
+  - `python3 -B -m unittest discover -s tests/basic -p test_spark_notes.py -v`：**6/6 OK**（`0.002s`）
+  - `verify_spark_notes.py override`：`rc=0`（`0.459s`）；`xdg`：`rc=0`（`0.454s`）
+  - `verify_spark_roots.py`：`rc=0`（`0.532s`）
+  - `verify_spark_editor.py override`：`rc=0`（`0.774s`）；`xdg`：`rc=0`（`0.762s`）
+  - `verify_spark_stale.py`：`stale` `rc=0`（`0.856s`）、`revision` `rc=0`（`0.222s`）、`lock` `rc=0`（`5.232s`）、`attachment` `rc=0`（`0.354s`）
+  - 回收检查：零残留 Notes 进程、零监听 `17819` 端口、零残留 unix socket。
+- **`auto-ui` 工具链差异核查（`a084f296..d613af87`）**：`git diff` 证明 `crates/auto-ui-tools/src/rust_ui.rs` 零变动；`crates/auto-ui-compiler/src/ui_gen/rust.rs` 仅含 `dacbe4d7`（`json!` 动态字段修复），未改动 `&String == String`（E0277）/ `tg.as_str()`（E0599）发射路径。本案 Spark 候选继续绑定已验 `auto-ui@c2234fef` 工具链，不越界修改 `auto-ui`。
+- **交接边界**：`C03-A` 安装态四格与 `OS-106 D04` 交 Aunix x86-64 / `OS-107` 接收；`S5b-K` 交 `OS-105`。未验项保持诚实列明：A2R FeaturePack 组件回调（空本地臂 `msg` prop 限制）、双窗隔离、Quick card 附件真窗交互、主题整窗换色、剪贴板/拖放/文件对话框。
 
 ## 10. 待澄清事项
 
