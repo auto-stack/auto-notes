@@ -250,6 +250,7 @@ T-01～03 保留。T-04 核最新两格 A2R 证据与待补 AV，分列中文、
 
 - 正式报告：[docs/reports/plan-010.md](../../reports/plan-010.md)（含精确截图精述注记、`OS-106 D04` 与 `C03-A` 交接清单）；复审：[docs/reviews/plan-010.md](../../reviews/plan-010.md)。
 - 已归档至 `docs/plans/archived/010-m3-notes-installed-recovery.md` 并调整相对链接；`SD-01` 确认无需修改 `standalone-runtime.md`。
+- 材料清理：核零无关进程与零仓内软链（仅 `live/venv/` 4 条 venv 软链）后，已删除 `plan-artifacts/plan-010/auto-notes`（`174,268` 文件，`74.69 GB`，`5.61s`）并更新 `.retention/policy.json`（`status: deleted`）。
 
 ## 10. 待澄清事项
 
