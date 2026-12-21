@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-010
-status: reviewed
+status: archived
 feature_name: "M3 C03 · Notes 同版服务、中文编辑与重开恢复"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-notes/notes]
-current_step: 5
+current_step: 6
 total_steps: 6
 ---
 
@@ -34,18 +34,18 @@ Notes、Rust、SQLite、FeaturePack、输入法、文件与 HTTP 服务。Spark 
 
 ## 4. 需求分析与背景调查
 
-[联合排期](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/notes/standalone-runtime.md)。规划时 auto-notes 为 `d58f3bcb68`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+[联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../specs/notes/standalone-runtime.md)。规划时 auto-notes 为 `d58f3bcb68`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
 
-[NOTES-009](../reports/plan-009.md) 四格在 Spark 通过，OS 仍固定 `78d2b4a77a`。`d3085c8` 修复侧栏，`d58f3bcb68` 又更新编辑器。须对照 `src/front/sidebar.at`、`src/front/components/fp_editor.at` 和 [服务合同](../specs/notes/featurepack-service-and-editor.md)。
+[NOTES-009](../../reports/plan-009.md) 四格在 Spark 通过，OS 仍固定 `78d2b4a77a`。`d3085c8` 修复侧栏，`d58f3bcb68` 又更新编辑器。须对照 `src/front/sidebar.at`、`src/front/components/fp_editor.at` 和 [服务合同](../../specs/notes/featurepack-service-and-editor.md)。
 
 **前置和交接。** 按 Notes 实际工具和服务组合验证，先向 D04 交包版本、库、服务和数据根。开发态不依赖 B06、B07、D04 或 C02 回传。
 
 **本案归档边界**　按用户 2026-12-21 的分工，Spark 在 Linux/ARM64 完成本案实现与实际验证。涉及 Aunix/ARM64 的应用验收由 Spark 的 OS-105 集中执行（KVM/QEMU），按清单和适用范围收件。Windows/x86-64 和 Aunix/x86-64 分别由 Win 端验收。四种结果按系统与架构分列。
 
-本案在 §9 或正式报告中给出提交、工具与依赖锁、可复建输入、命令、逐项预期和实测、首败与剩余项。核 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 中的接收计划和键后，可独立复审、合入及归档，无需下游运行或回签。缺少本机必验证据、真实失败未处置或未通过复审仍阻断本案。下游失败阻断对应验收和签收，具名回交修复并按同版重测。
+本案在 §9 或正式报告中给出提交、工具与依赖锁、可复建输入、命令、逐项预期和实测、首败与剩余项。核 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 中的接收计划和键后，可独立复审、合入及归档，无需下游运行或回签。缺少本机必验证据、真实失败未处置或未通过复审仍阻断本案。下游失败阻断对应验收和签收，具名回交修复并按同版重测。
 
-- **C03-A** → [UI-261 · B06](../../../auto-ui/docs/plans/261-m3-desktop-input-and-file-services.md)、[OS-106 · D04](../../../auto-os/docs/plans/106-m3-first-integrated-image.md)、[OS-107 · C02](../../../auto-os/docs/plans/107-m3-counter-installed-matrix.md)、[OS-109 · J02](../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md)。UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。
-- 本产品阶段件交 [OS-105 · S5b](../../../auto-os/docs/plans/105-m35-spark-apps-acceptance.md) 核 ARM64 来宾（S5b-K），由 [UI-278 · W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 和 [OS-102 · W3b](../../../auto-os/docs/plans/102-m35-aunix-wayland-acceptance.md) 分别验 S5b-W 与 S5b-A 的适用项。
+- **C03-A** → [UI-261 · B06](../../../../auto-ui/docs/plans/261-m3-desktop-input-and-file-services.md)、[OS-106 · D04](../../../../auto-os/docs/plans/106-m3-first-integrated-image.md)、[OS-107 · C02](../../../../auto-os/docs/plans/107-m3-counter-installed-matrix.md)、[OS-109 · J02](../../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md)。UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。
+- 本产品阶段件交 [OS-105 · S5b](../../../../auto-os/docs/plans/105-m35-spark-apps-acceptance.md) 核 ARM64 来宾（S5b-K），由 [UI-278 · W3a](../../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 和 [OS-102 · W3b](../../../../auto-os/docs/plans/102-m35-aunix-wayland-acceptance.md) 分别验 S5b-W 与 S5b-A 的适用项。
 
 ## 5. 详细设计
 
@@ -63,7 +63,7 @@ SD-01 · 沿用 `docs/specs/notes/standalone-runtime.md`，本案验证既有合
 
 执行记录见 §9。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
 
-按 [Spark Notes 指南](../guides/spark-notes.md) 用 `python3 -B tests/basic/verify_spark_notes.py --help` 核所需输入，分别走 `--mode override` 和 `--mode xdg`，在独立副本执行。以本机 AV 工程和 A2R 开发包分别跑独立窗与 RQ，逐格记录业务结果、进程、窗口和端点，阶段件随到随交 OS-105。
+按 [Spark Notes 指南](../../guides/spark-notes.md) 用 `python3 -B tests/basic/verify_spark_notes.py --help` 核所需输入，分别走 `--mode override` 和 `--mode xdg`，在独立副本执行。以本机 AV 工程和 A2R 开发包分别跑独立窗与 RQ，逐格记录业务结果、进程、窗口和端点，阶段件随到随交 OS-105。
 
 - **V-01**　核对产品与 OS pin，确认实际 AV、A2R、资源服务和 DB，另以错误配置验证不会误用旧库。
 - **V-02**　独立窗和 RQ 各测中文预编辑、取消、提交、保存、按关键词定位、附件读回。切焦点不串字。
@@ -87,7 +87,7 @@ SD-01 · 沿用 `docs/specs/notes/standalone-runtime.md`，本案验证既有合
 - [x] T-03 · work · 接 T-02，复核写入竞争与拒写恢复。 V-02、03，AC-02、03。
 - [x] T-04 · work · 接 T-03，补齐本机四格业务和重开记录，交镜像输入。V-04，AC-03。
 - [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-010.md`。AC-04。
-- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-010.md`，更新排期引用，归档和守卫清理。AC-05。
+- [x] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-010.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
 
@@ -126,7 +126,7 @@ SD-01 · 沿用 `docs/specs/notes/standalone-runtime.md`，本案验证既有合
 |HTTP 生成器编译并运行|165.643s|rc0，-auto-notes-de322d40-back，api.at 的 65 个 api 声明，含等包缓存锁|
 |HTTP 后端编译|54.763s|rc0|
 
-source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a2…，两组工具链的清单相同。fp_editor.at、fp_host.at、组件 pac.at 与 package.at 为 5e80224ab1cd2f92、912ecdd0cd34a56c、5e492fa4d159d4c4、00c4bf1eeca519f1，与 [FP 合同](../specs/notes/featurepack-service-and-editor.md) 的 v0.2.1 表一致。sidebar.at 为 a07351e1700817b2c，与 NOTES-009 相同。
+source-manifest 28/28 逐行等于 Git 原始字节与镜像，整文件 330c26a2…，两组工具链的清单相同。fp_editor.at、fp_host.at、组件 pac.at 与 package.at 为 5e80224ab1cd2f92、912ecdd0cd34a56c、5e492fa4d159d4c4、00c4bf1eeca519f1，与 [FP 合同](../../specs/notes/featurepack-service-and-editor.md) 的 v0.2.1 表一致。sidebar.at 为 a07351e1700817b2c，与 NOTES-009 相同。
 
 **候选身份。** ELF 与只读包入口同为 4b091bcb994c6aa6845d86faab1e4af755dda6a0ab818c6c2d0ab696e4d720ee，AArch64 PIE，动态依赖 libssl.so.3、libcrypto.so.3、libgcc_s.so.1、libm.so.6、libc.so.6。包清单 836eac88a908f6634a15256115dfd50fae2bdf0025879dfbeff0a35136ed2299，发行记录 fb43c252af6659a2a7d0c180d7657cc87fe57e4c08a577a6546cd98d6860fc05，spark-arm64-dev-unsigned，services 为空。P/candidate 已 a-w。独立服务 ELF 5d9a89bd2650e7fae1ea5c5e806239ac10d9d7eaad08d4f491d392123413bda9，锁 cb5d872511364d4da2c76b57081c2affeac48e2989d700997c1f4ebd51330f93。编辑器驱动 e83f2b54655ef055deea664278da1d54e982e4eda98a3b313eb6af9c2ff9b040，编译 14.884s。
 
@@ -221,7 +221,7 @@ av-rq 未完成。00:42 至 01:05 六次尝试：一次在第一次输入前被�
 
 ### 2026-12-21 · stage: new · PLAN-010 · revision: 2 · outcome: pass（仅分工修订） · next: work（T-04）
 
-用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `5aefc380b3535f795697d8974496902e1783a0b958692761a792386bb4fb39b6`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `5aefc380b3535f795697d8974496902e1783a0b958692761a792386bb4fb39b6`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
 
 T-01～03 保留。T-04 核最新两格 A2R 证据与待补 AV，分列中文、附件和拒写等业务结果。保留抢焦中止、工具 a084f296 与 c2234fef 差异，在采用版复核。
 
@@ -243,8 +243,13 @@ T-01～03 保留。T-04 核最新两格 A2R 证据与待补 AV，分列中文、
 
 ### 2026-12-21 · stage: review · PLAN-010 r2 · T-05 · outcome: **pass（5/6，转 T-06 归档与清理）**
 
-- 独立只读复审子代理（`db639758-924c-4fa8-9fcf-aede2da70828`）复核 `reviewed_commit: 37394c020c368f23ad09fe818fb7a64c3a0ca7ac`，**0 项阻断发现**，详情见 [docs/reviews/plan-010.md](../reviews/plan-010.md)。
+- 独立只读复审子代理（`db639758-924c-4fa8-9fcf-aede2da70828`）复核 `reviewed_commit: 37394c020c368f23ad09fe818fb7a64c3a0ca7ac`，**0 项阻断发现**，详情见 [docs/reviews/plan-010.md](../../reviews/plan-010.md)。
 - 非阻断精述注记：报告中将如实说明独立窗截得 `g1-title-preedit.png` 内联预编辑但 `cancelled` 同帧未重绘、RQ 截得空白预编辑帧（四格功能性 Escape 取消均已由实库标题 `中文` 证实）。`SD-01` 确认无需修改 `standalone-runtime.md`。
+
+### 2026-12-21 · stage: merge · PLAN-010 r2 · T-06 · outcome: **archived（Spark 6/6）**
+
+- 正式报告：[docs/reports/plan-010.md](../../reports/plan-010.md)（含精确截图精述注记、`OS-106 D04` 与 `C03-A` 交接清单）；复审：[docs/reviews/plan-010.md](../../reviews/plan-010.md)。
+- 已归档至 `docs/plans/archived/010-m3-notes-installed-recovery.md` 并调整相对链接；`SD-01` 确认无需修改 `standalone-runtime.md`。
 
 ## 10. 待澄清事项
 
