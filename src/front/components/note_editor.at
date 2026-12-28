@@ -1,0 +1,142 @@
+// components/note_editor.at — Notes Brick 规范可嵌入编辑组件（ACS-15 `notes-brick`）。
+//
+// 契约（NOTES-006 §5 + auto-os featurepack-v0.md + acs-brick-migration.md）：
+//   * 双输入：mode="create"（新建共享便签）/ mode="edit"（编辑既有正文）。
+//   * 草稿经 **prop 往返**承载：draft_text 进、on_draft_edit 出——宿主每实例
+//     一对独立字段，实例隔离由此成立；冲突时宿主**不写回**该字段 = 用户输入
+//     保留（供重读、比较和再次提交）。
+//   * 结果经 props 投影：save_state（T-06 冻结七态 idle|dirty|saving|saved|
+//     pending|error|conflict）与 conflict_revision / server_body。
+//   * 发出宿主回调：on_draft_edit(v)/on_submit_text(text)/on_rebase——I/O
+//     由宿主执行（组件零网络依赖，宿主负责渲染与调用）。
+//
+// 导入形态：
+//   * 同仓：`use { package: notes-brick from "./components" }` → `NoteEditor(...)`
+//   * 跨仓宿主：`dep notes-brick { path: "<auto-notes>/src/front/components" }`
+//     后 `use notes-brick.note_editor: NoteEditor`
+//   * 旧兼容别名：`fp_editor.at` (`FpNoteEditor`) 薄包装委托至本组件，零重复实现。
+
+use note_host: note_preview_text
+
+widget NoteEditor (mode: str, note_label: str, draft_text: str, save_state: str, conflict_revision: int, server_body: str, on_draft_edit: msg, on_submit_text: msg, on_rebase: msg) {
+    // Rebase 内部消息名 = on_rebase 派生监听名（T-03 裁定③：内部名≠派生名则
+    // 回调死路；r7-t19-20 工具链实测复证）。
+    msg { DraftEditInput(str), "DraftEdit"(str), SubmitText(str), Rebase, TogglePreview }
+
+    model {
+        // 提取镜像：仅作 @input 实参类型证据（生成器按臂体对 v 的字符串
+        // 用法产出 target.value 提取——纯 emit 通道无臂则绑定裸事件对象，
+        // T-03 实测）。不承载契约状态：草稿权威在宿主 draft_text 往返。
+        var last_text str = ""
+        // 预览（NOTES-008）：本地开关 + 由当前草稿渲染的纯文本（白名单子集）。
+        var show_preview bool = false
+        var preview_text str = ""
+    }
+
+    view {
+        col {
+            style: "items-stretch gap-2 px-3 py-2 rounded-md border border-border bg-card w-auto min-w-72"
+
+            // ── 头：模式标签 + 状态徽标 ─────────────────────────────
+            row {
+                style: "items-center gap-2 w-auto"
+                if .mode == "create" {
+                    text "New shared note" { style: "text-xs font-semibold text-primary" }
+                } else {
+                    text .note_label { style: "text-xs font-semibold text-primary" }
+                }
+                if .save_state == "saving" {
+                    text "Saving…" { style: "text-xs text-muted-foreground" }
+                }
+                if .save_state == "saved" {
+                    text "Saved ✓" { style: "text-xs text-emerald-600" }
+                }
+                if .save_state == "pending" {
+                    text "Pending…" { style: "text-xs text-amber-600" }
+                }
+                if .save_state == "error" {
+                    text "Save failed" { style: "text-xs text-destructive" }
+                }
+                if .save_state == "conflict" {
+                    text "Conflict" { style: "text-xs text-amber-600" }
+                }
+                row {
+                    style: "items-center gap-1 w-auto ml-auto"
+                    button {
+                        onclick: .TogglePreview
+                        text "Preview" { style: "text-xs" }
+                    }
+                    if .show_preview {
+                        button {
+                            onclick: .TogglePreview
+                            text "Edit" { style: "text-xs" }
+                        }
+                    }
+                }
+            }
+
+            // ── 冲突横幅：输入保留 + 服务器版本供比较 + rebase ──────
+            if .save_state == "conflict" {
+                col {
+                    style: "items-start gap-1 px-2 py-1 rounded-md bg-amber-500/10 w-auto"
+                    row {
+                        style: "items-center gap-2 w-auto"
+                        icon (name: "alert-triangle", size: 13, style: "text-amber-600")
+                        text "Server revision:" { style: "text-xs text-amber-700" }
+                        text .conflict_revision { style: "text-xs text-amber-700" }
+                        button {
+                            onclick: .Rebase
+                            text "Rebase" { style: "text-xs" }
+                        }
+                    }
+                    text .server_body { style: "text-xs text-amber-700 line-clamp-2" }
+                }
+            }
+
+            // ── 草稿正文（prop 往返双向绑定）／预览（NOTES-008） ─────
+            if .show_preview {
+                col {
+                    style: "items-stretch gap-1 w-full"
+                    text .preview_text { style: "w-full min-h-24 text-sm leading-6 text-foreground whitespace-pre-wrap" }
+                    text "预览仅渲染受限 Markdown 子集（不执行脚本、不加载外链）" { style: "text-xs text-muted-foreground" }
+                }
+            } else {
+                textarea {
+                    value: .draft_text
+                    oninput: .DraftEditInput
+                    placeholder: "FP body"
+                    style: "w-full h-24 text-sm leading-6 bg-transparent border-0 outline-none resize-none text-foreground"
+                }
+            }
+
+            // ── 提交 ────────────────────────────────────────────────
+            row {
+                style: "items-center justify-end gap-2 w-auto"
+                button {
+                    onclick: .SubmitText(.draft_text)
+                    text "Submit" { style: "text-xs font-medium" }
+                }
+            }
+        }
+    }
+
+    on {
+        // 本地臂负责提取输入文本。将 DraftEdit 留作公开消息，避免 ACE
+        // 在子组件先命中同名本地臂，导致父组件收不到草稿。
+        .DraftEditInput(v) -> {
+            .last_text = v
+            if .show_preview {
+                .preview_text = note_preview_text(.last_text)
+            }
+            ."DraftEdit"(.last_text)
+        }
+        .TogglePreview -> {
+            if .show_preview {
+                .show_preview = false
+            } else {
+                .show_preview = true
+                .preview_text = note_preview_text(.draft_text)
+            }
+        }
+    }
+}

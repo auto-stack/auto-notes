@@ -46,7 +46,7 @@
 //      revision 重试新意图，保留新草稿（不再沿用陈旧 revision 卡死）。
 
 use back.api: list_notes, create_note, update_note_r, get_note_r, delete_note, toggle_pin_result, update_tags_result, search_notes, next_request_id, fp_draft_put, fp_draft_get, fp_draft_delete, fp_draft_put_note, fp_draft_get_note, fp_draft_delete_note, fp_source_of_note, asset_list, fp_todo_query, fp_todo_create, fp_todo_link, fp_todo_set_done, fp_todo_open_target
-use components.fp_host: fp_state_next, fp_draft_key, fp_open_source_payload
+use components.note_host: note_state_next, note_draft_key, note_open_source_payload
 use workitemsfp.fp_work_items_panel: FpWorkItemRow
 
 store NotesStore {
@@ -264,7 +264,7 @@ store NotesStore {
             // ── NOTES-006 T-07：FP 草稿恢复（检查点恢复；命名空间稳定至重启）──
             // create 槽与活动笔记 edit 槽；持久态 saving = 回包未观察 → pending。
             // 编辑槽与服务器已同文 = 已随主路径提交 → 清槽记 saved（不误报脏）。
-            var ck FpDraftRow = fp_draft_get(fp_draft_key("local", "notes-main", "create", "create")).wait
+            var ck FpDraftRow = fp_draft_get(note_draft_key("local", "notes-main", "create", "create")).wait
             if ck.found {
                 .fp_create_text = ck.text
                 .fp_create_input_ver = ck.input_ver
@@ -935,7 +935,7 @@ store NotesStore {
                 cneed_save = true
             }
             if cneed_save {
-                fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), .fp_create_text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver).wait
+                fp_draft_put(note_draft_key("local", "notes-main", "create", "create"), .fp_create_text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver).wait
             }
             var flushed bool = true
             // F-R8-03：flush 成功时 notes 已刷新且 active_id 已按目标 id 重定位，
@@ -2267,7 +2267,7 @@ store NotesStore {
         .FpEditDraft(v) -> {
             .fp_edit_input_ver = .fp_edit_input_ver + 1
             .draft_body = v
-            .fp_edit_state = fp_state_next(.fp_edit_state, "type")
+            .fp_edit_state = note_state_next(.fp_edit_state, "type")
         }
 
         .FpEditSubmit(text) -> {
@@ -2294,14 +2294,14 @@ store NotesStore {
             }
             .fp_edit_sent = text
             .fp_edit_base_rev = .draft_revision
-            .fp_edit_state = fp_state_next(.fp_edit_state, "submit")
+            .fp_edit_state = note_state_next(.fp_edit_state, "submit")
             // 检查点持久（提交前落盘——丢回包/关页后同操作恢复重试）。
             fp_draft_put_note(.draft_id, "edit", text, .fp_edit_state, .fp_edit_op, .fp_edit_base_rev, .fp_edit_input_ver).wait
             var fr RepoResult = update_note_r(.draft_id, .fp_edit_base_rev, .draft_title, text, .fp_edit_op).wait
             if fr.ok {
                 // ack：成功只清已提交那一版输入（sent==text）；提交后继续
                 // 键入（input_ver 已增、draft_body 已新）保留并仍为未保存。
-                .fp_edit_state = fp_state_next(.fp_edit_state, "ack")
+                .fp_edit_state = note_state_next(.fp_edit_state, "ack")
                 .draft_revision = fr.doc.revision
                 .fp_edit_op = ""
                 if text == .draft_body {
@@ -2309,7 +2309,7 @@ store NotesStore {
                     fp_draft_delete_note(.draft_id, "edit").wait
                 } else {
                     // 提交后继续键入：保留新输入，槽记 dirty（命名空间不变）。
-                    .fp_edit_state = fp_state_next(.fp_edit_state, "type")
+                    .fp_edit_state = note_state_next(.fp_edit_state, "type")
                     fp_draft_put_note(.draft_id, "edit", .draft_body, "dirty", "", .draft_revision, .fp_edit_input_ver).wait
                 }
                 .notes = list_notes().wait
@@ -2319,11 +2319,11 @@ store NotesStore {
             if fr.err_code == "" {
                 // 传输层未知（可能已提交）→ pending：保留待确认状态，同 ID
                 // 重试续查（原操作可续查——重放幂等）。
-                .fp_edit_state = fp_state_next(.fp_edit_state, "receipt_not_observed")
+                .fp_edit_state = note_state_next(.fp_edit_state, "receipt_not_observed")
                 return
             }
             if fr.err_code == "revision_conflict" {
-                .fp_edit_state = fp_state_next(.fp_edit_state, "conflict")
+                .fp_edit_state = note_state_next(.fp_edit_state, "conflict")
                 var srv RepoResult = get_note_r(.draft_id).wait
                 if srv.ok {
                     .fp_edit_conflict_rev = srv.doc.revision
@@ -2334,7 +2334,7 @@ store NotesStore {
                 return
             }
             // 磁盘/其他存储失败 → error（不投影为可 Rebase 的修订冲突）。
-            .fp_edit_state = fp_state_next(.fp_edit_state, "error")
+            .fp_edit_state = note_state_next(.fp_edit_state, "error")
         }
 
         .FpEditRebase -> {
@@ -2342,14 +2342,14 @@ store NotesStore {
             // Rebase = 认领服务器修订为新基底（draft_revision 跟随），用户
             // 输入（.draft_body）不动——再提交是新意图（换 op，state=dirty）。
             .draft_revision = .fp_edit_conflict_rev
-            .fp_edit_state = fp_state_next(.fp_edit_state, "rebase")
+            .fp_edit_state = note_state_next(.fp_edit_state, "rebase")
             .fp_edit_op = ""
         }
 
         .FpCreateDraft(v) -> {
             .fp_create_input_ver = .fp_create_input_ver + 1
             .fp_create_text = v
-            .fp_create_state = fp_state_next(.fp_create_state, "type")
+            .fp_create_state = note_state_next(.fp_create_state, "type")
         }
 
         .FpCreateSubmit(text) -> {
@@ -2365,32 +2365,32 @@ store NotesStore {
                 .fp_create_op = next_request_id("fp-create").wait
             }
             .fp_create_sent = text
-            .fp_create_state = fp_state_next(.fp_create_state, "submit")
+            .fp_create_state = note_state_next(.fp_create_state, "submit")
             // 检查点持久（提交前落盘——丢回包/关页后同操作恢复重试）。
-            fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver).wait
+            fp_draft_put(note_draft_key("local", "notes-main", "create", "create"), text, .fp_create_state, .fp_create_op, 0, .fp_create_input_ver).wait
             var n Note = create_note("FP 新建", text, "", .fp_create_op).wait
             if n.id != 0 {
-                .fp_create_state = fp_state_next(.fp_create_state, "ack")
+                .fp_create_state = note_state_next(.fp_create_state, "ack")
                 .fp_create_op = ""
                 if text == .fp_create_text {
                     // 成功只清已提交那一版输入；提交后继续键入保留。
                     .fp_create_sent = ""
                     .fp_create_text = ""
-                    fp_draft_delete(fp_draft_key("local", "notes-main", "create", "create")).wait
+                    fp_draft_delete(note_draft_key("local", "notes-main", "create", "create")).wait
                 } else {
-                    .fp_create_state = fp_state_next(.fp_create_state, "type")
-                    fp_draft_put(fp_draft_key("local", "notes-main", "create", "create"), .fp_create_text, "dirty", "", 0, .fp_create_input_ver).wait
+                    .fp_create_state = note_state_next(.fp_create_state, "type")
+                    fp_draft_put(note_draft_key("local", "notes-main", "create", "create"), .fp_create_text, "dirty", "", 0, .fp_create_input_ver).wait
                 }
                 .notes = list_notes().wait
                 .ApplyFilter()
                 return
             }
             // 创建失败（id==0）：无修订语义，记 error（非 conflict）。
-            .fp_create_state = fp_state_next(.fp_create_state, "error")
+            .fp_create_state = note_state_next(.fp_create_state, "error")
         }
 
         .FpCreateRebase -> {
-            .fp_create_state = fp_state_next(.fp_create_state, "discard")
+            .fp_create_state = note_state_next(.fp_create_state, "discard")
         }
 
         // ── 来源回访统一出口（T-06 冻结：OpenSource(note_id, source) 唯一
@@ -2400,7 +2400,7 @@ store NotesStore {
         .FpOpenSource -> {
             if .fp_src_raw != "" {
                 .fp_open_note = .fp_src_nid
-                .fp_open_json = fp_open_source_payload(.fp_open_note, .fp_src_raw)
+                .fp_open_json = note_open_source_payload(.fp_open_note, .fp_src_raw)
                 .fp_open_active = true
             }
         }

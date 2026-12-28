@@ -1,0 +1,200 @@
+// components/note_host.at — Notes Brick 规范共享宿主适配（ACS-15 `notes-brick`）。
+//
+// 契约：NOTES-006 §5/T-06 冻结 + auto-os featurepack-v0.md §2/§3 + ACS-15
+// `acs-brick-migration.md`。Notes 提供共享宿主适配逻辑，集中维护草稿状态机、
+// 操作身份与请求构造；两宿主（Notes 主应用 / Reader）逐实例持状态字段，经本
+// 模块函数转移状态并构造请求。
+//
+// 线缆与持久槽兼容（ACS-15 铁律）：
+//   * 操作去重键继续保持 `fp:<principal>:<operation_id>`；
+//   * 持久草稿命名空间继续保持 `fpdraft|<user>|<host>|<target>|<instance>`；
+//   * 服务端协议 `notes.fpack/1` 与 `/api/fp/` 保持永久兼容，禁止引入 `.brick/1`。
+//   * 旧兼容入口 `fp_host.at`（`fp_*`）继续保留供未迁移宿主平滑消费。
+//
+// 本模块为**纯逻辑**（零网络、零组件依赖）：I/O 由宿主执行（沿 note_editor.at
+// 组件零网络纪律）。组件（NoteEditor）只管渲染与回调；草稿权威在宿主字段
+// （draft_text prop 往返），本模块只给状态转移/守卫/请求构造提供公共语义，
+// 避免两宿主各自实现另一套保存协议。
+//
+// 状态机（T-06 冻结）：state ∈ idle|dirty|saving|saved|pending|error|conflict。
+
+// ── 状态机转移 ─────────────────────────────────────────────
+// event: "type" | "submit" | "ack" | "receipt_not_observed" |
+//        "error" | "conflict" | "rebase" | "discard"
+pub fn note_state_next(state str, event str) str {
+    if event == "type" {
+        // 输入事件：dirty/saving/error/conflict 下都保留输入（不清）。
+        if state == "idle" || state == "saved" {
+            return "dirty"
+        }
+        return state
+    }
+    if event == "submit" {
+        // 提交：saving 已在途则不变（防重复提交）；其余进入 saving。
+        if state == "saving" {
+            return "saving"
+        }
+        return "saving"
+    }
+    if event == "ack" {
+        // 回包确认：只清已提交版（宿主清 payload/输入基线）；若已继续键入
+        // 宿主把新输入版本与 ack 版比较——ack 只对匹配版生效（守卫在宿主）。
+        return "saved"
+    }
+    if event == "receipt_not_observed" {
+        // 已提交但回包未观察：保留待确认，宿主可 receipt 查询或同 ID 重试。
+        return "pending"
+    }
+    if event == "error" {
+        return "error"
+    }
+    if event == "conflict" {
+        return "conflict"
+    }
+    if event == "rebase" {
+        // Rebase = 认领服务器修订为新基底；用户输入不动（保输入）——
+        // 输入仍未提交，转移 dirty（非 idle）；再次提交是新意图（宿主换
+        // operation_id）。
+        return "dirty"
+    }
+    if event == "discard" {
+        return "idle"
+    }
+    return state
+}
+
+// ── 操作身份（T-06 冻结，保持 fp: 线缆去重键）──────────────
+pub fn note_op_key(principal str, operation_id str) str {
+    return "fp:" + principal + ":" + operation_id
+}
+
+// ── 持久草稿命名空间（r2 冻结，保持 fpdraft| 兼容前缀）───────
+pub fn note_draft_key(user str, host str, target str, instance str) str {
+    return "fpdraft|" + user + "|" + host + "|" + target + "|" + instance
+}
+
+// ── 来源回访统一出口（T-06 冻结唯一出口）──────────────────
+pub fn note_open_source_payload(note_id str, source_json str) str {
+    return "{\"note_id\":\"" + note_id + "\",\"source\":" + source_json + "}"
+}
+
+// ── 请求构造（纯 body；cred/interface_version 信封由宿主注入）──────
+pub fn note_capture_payload(operation_id str, attempt_id str, source_json str, text str) str {
+    var o str = "{\"operation_id\":" + json.encode(operation_id)
+    o = o + ",\"attempt_id\":" + json.encode(attempt_id)
+    o = o + ",\"source_json\":" + json.encode(source_json)
+    o = o + ",\"text\":" + json.encode(text) + "}"
+    return o
+}
+
+pub fn note_update_payload(operation_id str, attempt_id str, note_id str, expected_revision int, text str) str {
+    var o str = "{\"operation_id\":" + json.encode(operation_id)
+    o = o + ",\"attempt_id\":" + json.encode(attempt_id)
+    o = o + ",\"note_id\":" + json.encode(note_id)
+    o = o + ",\"expected_revision\":" + json.encode(expected_revision)
+    o = o + ",\"text\":" + json.encode(text) + "}"
+    return o
+}
+
+pub fn note_get_payload(note_id str) str {
+    return "{\"note_id\":" + json.encode(note_id) + "}"
+}
+
+pub fn note_receipt_payload(operation_id str) str {
+    return "{\"operation_id\":" + json.encode(operation_id) + "}"
+}
+
+// ── 守卫判定（宿主在异步结果回落后调用）────────────────────
+pub fn note_result_current(key str, gen int, cur_key str, cur_gen int) bool {
+    return key == cur_key && gen == cur_gen
+}
+
+// ═══════════════════════════════════════════════════════════
+// 预览渲染（NOTES-008 T-05）：受限 Markdown 子集 → 纯文本形态。
+// 白名单：粗体/斜体/行内代码去标记、围栏代码块缩进呈现、引用前缀、列表与
+// 标题原样、链接与图片只保留可见文字。输出一律纯文本（不产 HTML），因此
+// 不执行脚本、不加载外链资源——这是安全性的机制保证，不依赖 sanitizer。
+// ═══════════════════════════════════════════════════════════
+
+/// Markdown 子集 → 预览纯文本。
+pub fn note_preview_text(body str) str {
+    var out str = ""
+    let lines = body.split("\n")
+    var in_fence bool = false
+    for ln in lines {
+        let raw str = ln
+        let t str = raw.trim()
+        if t.starts_with("```") {
+            in_fence = !in_fence
+        } else {
+            if in_fence {
+                out = out + "    " + raw
+                out = out + "\n"
+            } else {
+                if t.starts_with("> ") {
+                    out = out + "│ " + note_preview_inline(t.substr(2, t.len() - 2))
+                    out = out + "\n"
+                } else {
+                    out = out + note_preview_inline(raw)
+                    out = out + "\n"
+                }
+            }
+        }
+    }
+    return out.trim()
+}
+
+/// 行内标记清理：`**`/`*`/反引号去标记；`[text](url)`→text；`![alt](url)`→alt。
+pub fn note_preview_inline(s str) str {
+    var t str = s
+    t = t.replace("**", "")
+    t = t.replace("*", "")
+    t = t.replace("`", "")
+    t = t.replace("~~", "")
+    t = note_preview_unlink(t, "![")
+    t = note_preview_unlink(t, "[")
+    return t
+}
+
+/// 把 `[` 起始的链接/图片压成可见文字（丢弃 (url) 部分）。
+fn note_preview_unlink(src str, open_mark str) str {
+    var out str = ""
+    var rest str = src
+    var guard int = 0
+    var done bool = false
+    while guard < 4096 {
+        guard = guard + 1
+        let p int = rest.find(open_mark)
+        if p < 0 {
+            out = out + rest
+            done = true
+            break
+        }
+        out = out + rest.substr(0, p)
+        let tail str = rest.substr(p + open_mark.len(), rest.len() - p - open_mark.len())
+        let q int = tail.find("](")
+        if q < 0 {
+            out = out + open_mark
+            rest = tail
+        } else {
+            let label str = tail.substr(0, q)
+            let after str = tail.substr(q + 2, tail.len() - q - 2)
+            let r int = after.find(")")
+            if r < 0 {
+                out = out + open_mark
+                rest = tail
+            } else {
+                out = out + label
+                rest = after.substr(r + 1, after.len() - r - 1)
+            }
+        }
+        if rest == "" {
+            done = true
+            break
+        }
+    }
+    if !done {
+        out = out + rest
+    }
+    return out
+}

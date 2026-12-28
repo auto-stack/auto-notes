@@ -1,5 +1,13 @@
-// components/fp_host.at — FeaturePack 共享宿主适配（NOTES-006 T-07 发布）。
+// components/fp_host.at — Legacy `notesfp` compatibility host adapter (ACS-15).
 //
+// 规范宿主适配模块已迁移至 `note_host.at` (`note_*`，包名 `notes-brick`)。
+// 本文件作为 `notesfp` 旧别名继续保留全部 `fp_*` 函数并保持自包含（因
+// `auto-ui-tool gen-vue` 的 `use-fn` 内联为单跳模块解析，跨模块再 `use`
+// 不会被传递内联；且由 `tests/verify_notes_brick_migration.py` 逐函数强校与
+// `note_host.at` 语义完全等价）。线缆前缀 `fp:` / `fpdraft|` 与协议
+// `notes.fpack/1` 永久兼容。
+//
+// 原契约说明（NOTES-006 T-07）：
 // 契约：NOTES-006 §5/T-06 冻结 + auto-os featurepack-v0.md §2/§3。Notes 提供
 // 共享宿主适配逻辑，集中维护草稿状态机、操作身份与请求构造；两宿主（Notes
 // 主应用 / Reader）逐实例持状态字段，经本模块函数转移状态并构造请求。

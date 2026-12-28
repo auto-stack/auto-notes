@@ -8,11 +8,10 @@
 // 小组件/快速卡片/管理页按同一 note_id/revision 打开：宿主传同一 draft
 // props 三处同源；关闭不清草稿不 flush（脏稿与七态保留，重开即恢复）。
 //
-// 导入形态（T-00 裁定）：同目录包 use fp_editor: FpNoteEditor（treeview
-// use tree_util 先例）；宿主消费 `use { package: official from
-// "./components" }` 后 `NotesWidget(...)`。
+// 导入形态（ACS-15 `notes-brick`）：同目录包 use note_editor: NoteEditor；
+// 宿主消费 `use { package: notes-brick from "./components" }` 后 `NotesWidget(...)`。
 
-use fp_editor: FpNoteEditor
+use note_editor: NoteEditor
 
 widget NotesWidget (note_label: str, draft_text: str, save_state: str, conflict_revision: int, server_body: str, assets: List, on_draft_edit: msg, on_submit_text: msg, on_rebase: msg, on_close: msg) {
     // 内部消息与 msg 型 prop 派生监听名同形（FpNoteEditor 同款结构——
@@ -38,15 +37,15 @@ widget NotesWidget (note_label: str, draft_text: str, save_state: str, conflict_
 
             // ── 正文编辑（006 冻结组件复用；草稿 prop 往返；内部消息
             // 透传载荷——键入/提交/rebasing 沿宿主 FpEdit* 链） ──────────
-            FpNoteEditor (mode: "edit",
-                          note_label: .note_label,
-                          draft_text: .draft_text,
-                          save_state: .save_state,
-                          conflict_revision: .conflict_revision,
-                          server_body: .server_body,
-                          on_draft_edit: .DraftEdit,
-                          on_submit_text: .SubmitText,
-                          on_rebase: .Rebase) {}
+            NoteEditor (mode: "edit",
+                        note_label: .note_label,
+                        draft_text: .draft_text,
+                        save_state: .save_state,
+                        conflict_revision: .conflict_revision,
+                        server_body: .server_body,
+                        on_draft_edit: .DraftEdit,
+                        on_submit_text: .SubmitText,
+                        on_rebase: .Rebase) {}
 
             // ── 附件条（002 投影；seq 升序） ─────────────────────────
             col {

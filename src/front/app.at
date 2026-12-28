@@ -80,9 +80,9 @@ view fn CardRecentRow(k: int, title: str) {
 }
 
 widget App {
-    // NOTES-006 T-03：FeaturePack 可嵌入编辑组件（主应用第一消费者）——
-    // 目录包形态（reader components 先例）：包内 widget 名并入组件注册表。
-    use { package: fpack from "./components" }
+    // ACS-15 `notes-brick`：可嵌入编辑组件（主应用第一消费者）——
+    // 目录包形态：包内 widget 名（NoteEditor / FpNoteEditor 兼容别名）并入组件注册表。
+    use { package: notes-brick from "./components" }
 
     msg { Init, NewNote, ToggleDarkMode, SetMode(str), SetAccent(str), ToggleSettings,
           FpEditDraft(str), FpEditSubmit(str), FpEditRebase,
@@ -226,25 +226,25 @@ widget App {
                 row {
                     style: "items-stretch gap-3 w-auto"
                     if .store.draft_id != 0 {
-                        FpNoteEditor (mode: "edit",
-                                      note_label: .store.draft_title,
-                                      draft_text: .store.draft_body,
-                                      save_state: .store.fp_edit_state,
-                                      conflict_revision: .store.fp_edit_conflict_rev,
-                                      server_body: .store.fp_edit_server_body,
-                                      on_draft_edit: .FpEditDraft,
-                                      on_submit_text: .FpEditSubmit,
-                                      on_rebase: .FpEditRebase) {}
+                        NoteEditor (mode: "edit",
+                                    note_label: .store.draft_title,
+                                    draft_text: .store.draft_body,
+                                    save_state: .store.fp_edit_state,
+                                    conflict_revision: .store.fp_edit_conflict_rev,
+                                    server_body: .store.fp_edit_server_body,
+                                    on_draft_edit: .FpEditDraft,
+                                    on_submit_text: .FpEditSubmit,
+                                    on_rebase: .FpEditRebase) {}
                     }
-                    FpNoteEditor (mode: "create",
-                                  note_label: "",
-                                  draft_text: .store.fp_create_text,
-                                  save_state: .store.fp_create_state,
-                                  conflict_revision: 0,
-                                  server_body: "",
-                                  on_draft_edit: .FpCreateDraft,
-                                  on_submit_text: .FpCreateSubmit,
-                                  on_rebase: .FpCreateRebase) {}
+                    NoteEditor (mode: "create",
+                                note_label: "",
+                                draft_text: .store.fp_create_text,
+                                save_state: .store.fp_create_state,
+                                conflict_revision: 0,
+                                server_body: "",
+                                on_draft_edit: .FpCreateDraft,
+                                on_submit_text: .FpCreateSubmit,
+                                on_rebase: .FpCreateRebase) {}
                 }
                 // ── 快速卡片（NOTES-002 T-02）：内联于 App（T-02 实测：组件
                 // 目录单文件生成路径不传播 store deps——R002 store 未定义，
@@ -290,14 +290,14 @@ widget App {
                             }
                         }
 
-                        FpNoteEditor (mode: "edit", note_label: .store.draft_title,
-                                      draft_text: .store.draft_body,
-                                      save_state: .store.fp_edit_state,
-                                      conflict_revision: .store.fp_edit_conflict_rev,
-                                      server_body: .store.fp_edit_server_body,
-                                      on_draft_edit: .FpEditDraft,
-                                      on_submit_text: .FpEditSubmit,
-                                      on_rebase: .FpEditRebase) {}
+                        NoteEditor (mode: "edit", note_label: .store.draft_title,
+                                    draft_text: .store.draft_body,
+                                    save_state: .store.fp_edit_state,
+                                    conflict_revision: .store.fp_edit_conflict_rev,
+                                    server_body: .store.fp_edit_server_body,
+                                    on_draft_edit: .FpEditDraft,
+                                    on_submit_text: .FpEditSubmit,
+                                    on_rebase: .FpEditRebase) {}
 
                         col {
                             style: "items-stretch gap-1"

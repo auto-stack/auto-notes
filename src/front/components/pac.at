@@ -1,10 +1,12 @@
-// notesfp —— FeaturePack 组件库跨仓 dep 面（NOTES-006 T-03 发布）。
-// 同目录 package.at 服务本仓目录包 use（official 先例）；本 pac.at 服务
-// 跨仓宿主 `dep notesfp { path: <本目录> }` 的物化/fetch 面（reader 先例）。
-// 组件：FpNoteEditor（fp_editor.at）——契约见 auto-os featurepack-v0.md。
-name: "notesfp"
-version: "0.2.1"
+// notes-brick —— Notes Brick 规范组件库跨仓 dep 面（ACS-15；原 notesfp 兼容保留）。
+// 同目录 package.at 服务本仓目录包 use；本 pac.at 服务跨仓宿主
+// `dep notes-brick { path: <本目录> }` 与旧别名 `dep notesfp { path: <本目录> }`。
+// 规范组件：NoteEditor（note_editor.at）+ 宿主适配 note_host.at；
+// 旧别名：FpNoteEditor（fp_editor.at 薄包装）+ fp_host.at。
+// 线缆协议 `notes.fpack/1` 与 `/api/fp/` 保持永久兼容（不引入 `.brick/1`）。
+name: "notes-brick"
+version: "0.3.0"
 scene: "ui"
 render: "vue"
-title: "Notes FeaturePack"
-title_zh: "笔记特性包"
+title: "Notes Brick"
+title_zh: "笔记组件"
