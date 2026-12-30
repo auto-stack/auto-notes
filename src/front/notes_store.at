@@ -47,7 +47,7 @@
 
 use back.api: list_notes, create_note, update_note_r, get_note_r, delete_note, toggle_pin_result, update_tags_result, search_notes, next_request_id, fp_draft_put, fp_draft_get, fp_draft_delete, fp_draft_put_note, fp_draft_get_note, fp_draft_delete_note, fp_source_of_note, asset_list, fp_todo_query, fp_todo_create, fp_todo_link, fp_todo_set_done, fp_todo_open_target
 use components.note_host: note_state_next, note_draft_key, note_open_source_payload
-use workitemsfp.fp_work_items_panel: FpWorkItemRow
+use todo_brick.work_items_panel: WorkItemRow
 
 store NotesStore {
     model {
@@ -229,8 +229,8 @@ store NotesStore {
         var wi_op_id str = ""
         var wi_error str = ""
         var wi_open_hint str = ""
-        var wi_items []FpWorkItemRow = []
-        var wi_candidates []FpWorkItemRow = []
+        var wi_items []WorkItemRow = []
+        var wi_candidates []WorkItemRow = []
     }
 
     msg {
@@ -2483,7 +2483,7 @@ store NotesStore {
                     if r.ok {
                         .wi_scope = r.scope
                         .wi_note_title = r.note_title
-                        var rows []FpWorkItemRow = []
+                        var rows []WorkItemRow = []
                         for it in r.items {
                             var sl str = "待办"
                             var dn bool = false
@@ -2495,7 +2495,7 @@ store NotesStore {
                             } else if it.status == "review" {
                                 sl = "待复审"
                             }
-                            rows.push(FpWorkItemRow {
+                            rows.push(WorkItemRow {
                                 id: it.id,
                                 id_label: f"#${it.id}",
                                 title: it.title,
@@ -2506,9 +2506,9 @@ store NotesStore {
                             })
                         }
                         .wi_items = rows
-                        var crows []FpWorkItemRow = []
+                        var crows []WorkItemRow = []
                         for cit in r.candidates {
-                            crows.push(FpWorkItemRow {
+                            crows.push(WorkItemRow {
                                 id: cit.id,
                                 id_label: f"#${cit.id}",
                                 title: cit.title,
@@ -2550,7 +2550,7 @@ store NotesStore {
                     if qr.ok {
                         .wi_scope = qr.scope
                         .wi_note_title = qr.note_title
-                        var rows []FpWorkItemRow = []
+                        var rows []WorkItemRow = []
                         for it in qr.items {
                             var sl str = "待办"
                             var dn bool = false
@@ -2562,7 +2562,7 @@ store NotesStore {
                             } else if it.status == "review" {
                                 sl = "待复审"
                             }
-                            rows.push(FpWorkItemRow {
+                            rows.push(WorkItemRow {
                                 id: it.id,
                                 id_label: f"#${it.id}",
                                 title: it.title,
@@ -2598,7 +2598,7 @@ store NotesStore {
                 if sr.ok {
                     var qr = fp_todo_query(.draft_id).wait
                     if qr.ok {
-                        var rows []FpWorkItemRow = []
+                        var rows []WorkItemRow = []
                         for it in qr.items {
                             var sl str = "待办"
                             var dn bool = false
@@ -2610,7 +2610,7 @@ store NotesStore {
                             } else if it.status == "review" {
                                 sl = "待复审"
                             }
-                            rows.push(FpWorkItemRow {
+                            rows.push(WorkItemRow {
                                 id: it.id,
                                 id_label: f"#${it.id}",
                                 title: it.title,
@@ -2637,7 +2637,7 @@ store NotesStore {
                 if lr.ok {
                     var qr = fp_todo_query(.draft_id).wait
                     if qr.ok {
-                        var rows []FpWorkItemRow = []
+                        var rows []WorkItemRow = []
                         for it in qr.items {
                             var sl str = "待办"
                             var dn bool = false
@@ -2649,7 +2649,7 @@ store NotesStore {
                             } else if it.status == "review" {
                                 sl = "待复审"
                             }
-                            rows.push(FpWorkItemRow {
+                            rows.push(WorkItemRow {
                                 id: it.id,
                                 id_label: f"#${it.id}",
                                 title: it.title,
@@ -2660,9 +2660,9 @@ store NotesStore {
                             })
                         }
                         .wi_items = rows
-                        var crows []FpWorkItemRow = []
+                        var crows []WorkItemRow = []
                         for cit in qr.candidates {
-                            crows.push(FpWorkItemRow {
+                            crows.push(WorkItemRow {
                                 id: cit.id,
                                 id_label: f"#${cit.id}",
                                 title: cit.title,
@@ -2711,7 +2711,7 @@ store NotesStore {
                 if qr.ok {
                     .wi_scope = qr.scope
                     .wi_note_title = qr.note_title
-                    var rows []FpWorkItemRow = []
+                    var rows []WorkItemRow = []
                     for it in qr.items {
                         var sl str = "待办"
                         var dn bool = false
@@ -2723,7 +2723,7 @@ store NotesStore {
                         } else if it.status == "review" {
                             sl = "待复审"
                         }
-                        rows.push(FpWorkItemRow {
+                        rows.push(WorkItemRow {
                             id: it.id,
                             id_label: f"#${it.id}",
                             title: it.title,
@@ -2734,9 +2734,9 @@ store NotesStore {
                         })
                     }
                     .wi_items = rows
-                    var crows []FpWorkItemRow = []
+                    var crows []WorkItemRow = []
                     for cit in qr.candidates {
-                        crows.push(FpWorkItemRow {
+                        crows.push(WorkItemRow {
                             id: cit.id,
                             id_label: f"#${cit.id}",
                             title: cit.title,

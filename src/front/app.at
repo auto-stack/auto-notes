@@ -15,7 +15,7 @@ use editor: EditorPanel
 // 使包可解析，本 use 把包内 pub 主题收进收集链；无此行 themes 树不注册，
 // design.theme/follow 宿主候选都会在 C-11 未注册拒绝）。
 use themes.themes: Auto
-use workitemsfp.fp_work_items_panel: FpWorkItemsPanel, FpWorkItemRow
+use todo_brick.work_items_panel: WorkItemsPanel, WorkItemRow
 
 // PLAN-607 style 配方：顶栏按钮两种形态。
 // `w-auto` 必需：VM(iced) 端无显式宽度时按钮按 Fill 参与分配，会把顶栏撑开
@@ -189,11 +189,11 @@ widget App {
                 }
             }
 
-            // ── TODO-006：Work Items FeaturePack 嵌入面板 ─────────────────
+            // ── ACS-15 `todo-brick`（原 TODO-006 Work Items 嵌入面板）────
             if .store.wi_panel_open {
                 col {
                     style: "shrink-0 px-4 py-2 border-t border-border"
-                    FpWorkItemsPanel (scope: .store.wi_scope,
+                    WorkItemsPanel (scope: .store.wi_scope,
                                       note_title: .store.wi_note_title,
                                       draft_title: .store.wi_draft_title,
                                       items: .store.wi_items,
